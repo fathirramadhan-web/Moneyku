@@ -14,7 +14,7 @@ use tower_http::{
 async fn main() {
     let state = store::AppState::load_or_seed(PathBuf::from("data/moneyku.json"));
 
-    let spa = ServeDir::new("static").not_found_service(ServeFile::new("static/index.html"));
+    let spa = ServeDir::new("static").fallback(ServeFile::new("static/index.html"));
 
     let app = Router::new()
         .nest("/api", routes::api_router())

@@ -49,7 +49,7 @@ export function renderDashboard(ctx) {
       </div>
     </div>
 
-    <div class="glass-card" style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;padding:14px 18px">
+    <div class="glass-card" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:16px;padding:14px 18px">
       <div style="display:flex;align-items:center;gap:12px">
         ${mascotSvg(report.savvy_level)}
         <div>

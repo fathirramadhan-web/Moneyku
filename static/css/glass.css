@@ -47,6 +47,7 @@ html, body {
   -webkit-font-smoothing: antialiased;
 }
 .num { font-variant-numeric: tabular-nums; }
+a { color: inherit; text-decoration: none; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; border: 0; background: none; }
 
@@ -466,8 +467,14 @@ body.theme-glass-light .glass-card.hero {
 }
 
 @media (max-width: 1023px) {
+  html, body, .shell { width: 100%; max-width: 100vw; overflow-x: hidden; }
   .sidebar { display: none; }
-  .main-area { padding: 16px 16px 110px; }
+  .main-area { padding: 14px 14px 110px; width: 100%; max-width: 100vw; overflow-x: hidden; }
+  .mobile-header { gap: 8px; flex-wrap: wrap; max-width: 100%; }
+  .topbar-right { margin-left: 0; width: 100%; max-width: 100%; }
+  .search-glass { min-width: 0; flex: 1 1 100%; order: 3; }
+  .glass-card { padding: 16px; max-width: 100%; min-width: 0; overflow-wrap: anywhere; }
+  .mobile-dock { max-width: calc(100vw - 28px); }
   .grid-3, .grid-2, .grid-dash { grid-template-columns: 1fr; }
   .mobile-header {
     display: flex;
