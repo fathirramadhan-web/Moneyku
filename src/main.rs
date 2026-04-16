@@ -1,3 +1,4 @@
+mod embedded;
 mod finance;
 mod models;
 mod routes;
@@ -5,27 +6,24 @@ mod store;
 
 use axum::Router;
 use std::path::PathBuf;
-use tower_http::{
-    cors::CorsLayer,
-    services::{ServeDir, ServeFile},
-};
+use tower_http::cors::CorsLayer;
 
 #[tokio::main]
 async fn main() {
-    let state = store::AppState::load_or_seed(PathBuf::from("data/moneyku.json"));
-
-    let spa = ServeDir::new("static").fallback(ServeFile::new("static/index.html"));
+    let data_dir = std::env::var("MONEYKU_DATA_DIR").unwrap_or_else(|_| "data".to_string());
+    let data_file = PathBuf::from(data_dir).join("moneyku.json");
+    let state = store::AppState::load_or_seed(data_file);
 
     let app = Router::new()
         .nest("/api", routes::api_router())
-        .fallback_service(spa)
+        .fallback(embedded::serve_spa)
         .layer(CorsLayer::permissive())
         .with_state(state);
 
-    let addr = "127.0.0.1:3000";
-    let listener = tokio::net::TcpListener::bind(addr)
+    let addr = std::env::var("MONEYKU_ADDR").unwrap_or_else(|_| "127.0.0.1:3000".to_string());
+    let listener = tokio::net::TcpListener::bind(&addr)
         .await
-        .expect("Failed to bind 127.0.0.1:3000");
+        .expect("Failed to bind server address");
     println!("Moneyku Rust server listening at http://{addr}");
     axum::serve(listener, app).await.unwrap();
 }

@@ -1,6 +1,10 @@
 /target/
 /base/
 /data/
+/android/build/
+/android/*.apk
+/android/*.idsig
+/android/*.jks
 **/*.rs.bk
 *.pdb
 .DS_Store
