@@ -1,0 +1,734 @@
+use crate::finance::{compute_health_report, eval_math_expr, generate_savvy_reply, parse_receipt_text};
+use crate::models::*;
+use crate::store::{default_seed, AppState};
+use chrono::Local;
+use serde::Deserialize;
+use serde_json::{json, Value};
+use uuid::Uuid;
+
+pub fn parse_mode(s: Option<&str>) -> WorkspaceMode {
+    match s.unwrap_or("personal") {
+        "couple" => WorkspaceMode::Couple,
+        "business" => WorkspaceMode::Business,
+        _ => WorkspaceMode::Personal,
+    }
+}
+
+pub fn apply_wallet_delta(wallets: &mut [Wallet], wallet_id: &str, delta: i64) {
+    if let Some(w) = wallets.iter_mut().find(|w| w.id == wallet_id) {
+        w.balance += delta;
+    }
+}
+
+#[derive(Deserialize)]
+pub struct CreateTxReq {
+    pub tx_type: String,
+    pub amount: i64,
+    pub date: Option<String>,
+    pub time: Option<String>,
+    pub description: Option<String>,
+    pub category_id: Option<String>,
+    pub wallet_id: String,
+    pub to_wallet_id: Option<String>,
+    pub admin_fee: Option<i64>,
+    pub notes: Option<String>,
+    pub mode: Option<WorkspaceMode>,
+    pub is_prive: Option<bool>,
+}
+
+pub fn insert_transaction_inner(db: &mut AppDatabase, req: CreateTxReq) -> Transaction {
+    let id = format!("tx-{}", &Uuid::new_v4().to_string()[..8]);
+    let date = req
+        .date
+        .unwrap_or_else(|| Local::now().format("%Y-%m-%d").to_string());
+    let time = req
+        .time
+        .unwrap_or_else(|| Local::now().format("%H:%M").to_string());
+    let mode = req.mode.unwrap_or(WorkspaceMode::Personal);
+    let admin_fee = req.admin_fee.unwrap_or(0);
+
+    match req.tx_type.as_str() {
+        "expense" => apply_wallet_delta(&mut db.wallets, &req.wallet_id, -req.amount),
+        "income" => apply_wallet_delta(&mut db.wallets, &req.wallet_id, req.amount),
+        "transfer" => {
+            apply_wallet_delta(&mut db.wallets, &req.wallet_id, -(req.amount + admin_fee));
+            if let Some(ref to_id) = req.to_wallet_id {
+                apply_wallet_delta(&mut db.wallets, to_id, req.amount);
+            }
+        }
+        _ => {}
+    }
+
+    let tx = Transaction {
+        id,
+        tx_type: req.tx_type,
+        amount: req.amount,
+        date,
+        time,
+        description: req
+            .description
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or_else(|| "Transaksi".into()),
+        category_id: req.category_id,
+        wallet_id: req.wallet_id,
+        to_wallet_id: req.to_wallet_id,
+        admin_fee,
+        notes: req.notes.unwrap_or_default(),
+        mode,
+        approval_status: "approved".into(),
+        submitted_by: db.settings.full_name.clone(),
+        is_prive: req.is_prive.unwrap_or(false),
+        split_id: None,
+    };
+
+    db.transactions.insert(0, tx.clone());
+    db.streak.xp += 15;
+    tx
+}
+
+pub fn build_csv(db: &AppDatabase) -> String {
+    let mut csv =
+        String::from("Tanggal,Waktu,Mode,Tipe,Deskripsi,Kategori,Dompet,Nominal,Catatan\n");
+    for tx in &db.transactions {
+        let cat_name = tx
+            .category_id
+            .as_ref()
+            .and_then(|cid| db.categories.iter().find(|c| &c.id == cid))
+            .map(|c| c.name.as_str())
+            .unwrap_or("-");
+        let wallet_name = db
+            .wallets
+            .iter()
+            .find(|w| w.id == tx.wallet_id)
+            .map(|w| w.name.as_str())
+            .unwrap_or("-");
+        csv.push_str(&format!(
+            "{},{},{:?},{},{},{},{},{},{}\n",
+            tx.date,
+            tx.time,
+            tx.mode,
+            tx.tx_type,
+            tx.description.replace(',', " "),
+            cat_name.replace(',', " "),
+            wallet_name.replace(',', " "),
+            tx.amount,
+            tx.notes.replace(',', " ")
+        ));
+    }
+    csv
+}
+
+/// Unified JSON command dispatcher used by the Flutter FFI bridge and tests.
+pub fn dispatch_action(state: &AppState, action: &str, payload: &str) -> Result<Value, String> {
+    let val: Value = if payload.trim().is_empty() {
+        json!({})
+    } else {
+        serde_json::from_str(payload).map_err(|e| format!("Invalid JSON: {e}"))?
+    };
+
+    match action {
+        "get_state" => {
+            let mode = parse_mode(val.get("mode").and_then(|v| v.as_str()));
+            let ym = val
+                .get("ym")
+                .and_then(|v| v.as_str())
+                .map(String::from)
+                .unwrap_or_else(|| Local::now().format("%Y-%m").to_string());
+            let db = state.db.read().unwrap().clone();
+            let report = compute_health_report(&db, &mode, &ym, 15);
+            Ok(json!({ "db": db, "report": report, "mode": mode, "ym": ym }))
+        }
+        "eval_math" => {
+            let expr = val.get("expr").and_then(|v| v.as_str()).unwrap_or("");
+            match eval_math_expr(expr) {
+                Ok(v) => Ok(json!({ "ok": true, "value": v })),
+                Err(e) => Ok(json!({ "ok": false, "error": e })),
+            }
+        }
+        "create_tx" => {
+            let req: CreateTxReq = serde_json::from_value(val).map_err(|e| e.to_string())?;
+            let tx = {
+                let mut db = state.db.write().unwrap();
+                insert_transaction_inner(&mut db, req)
+            };
+            state.save();
+            Ok(serde_json::to_value(tx).unwrap())
+        }
+        "delete_tx" => {
+            let id = val.get("id").and_then(|v| v.as_str()).unwrap_or("");
+            {
+                let mut db = state.db.write().unwrap();
+                if let Some(pos) = db.transactions.iter().position(|t| t.id == id) {
+                    let tx = db.transactions.remove(pos);
+                    if tx.approval_status == "approved" {
+                        match tx.tx_type.as_str() {
+                            "expense" => apply_wallet_delta(&mut db.wallets, &tx.wallet_id, tx.amount),
+                            "income" => apply_wallet_delta(&mut db.wallets, &tx.wallet_id, -tx.amount),
+                            "transfer" => {
+                                apply_wallet_delta(&mut db.wallets, &tx.wallet_id, tx.amount + tx.admin_fee);
+                                if let Some(ref to_id) = tx.to_wallet_id {
+                                    apply_wallet_delta(&mut db.wallets, to_id, -tx.amount);
+                                }
+                            }
+                            _ => {}
+                        }
+                    }
+                }
+            }
+            state.save();
+            Ok(json!({ "ok": true }))
+        }
+        "approve_tx" => {
+            let id = val.get("id").and_then(|v| v.as_str()).unwrap_or("");
+            {
+                let mut db = state.db.write().unwrap();
+                if let Some(idx) = db.transactions.iter().position(|t| t.id == id) {
+                    if db.transactions[idx].approval_status == "pending" {
+                        db.transactions[idx].approval_status = "approved".into();
+                        let tx = db.transactions[idx].clone();
+                        match tx.tx_type.as_str() {
+                            "expense" => apply_wallet_delta(&mut db.wallets, &tx.wallet_id, -tx.amount),
+                            "income" => apply_wallet_delta(&mut db.wallets, &tx.wallet_id, tx.amount),
+                            _ => {}
+                        }
+                    }
+                }
+            }
+            state.save();
+            Ok(json!({ "ok": true }))
+        }
+        "reject_tx" => {
+            let id = val.get("id").and_then(|v| v.as_str()).unwrap_or("");
+            {
+                let mut db = state.db.write().unwrap();
+                if let Some(tx) = db.transactions.iter_mut().find(|t| t.id == id) {
+                    tx.approval_status = "rejected".into();
+                }
+            }
+            state.save();
+            Ok(json!({ "ok": true }))
+        }
+        "create_wallet" => {
+            let name = val.get("name").and_then(|v| v.as_str()).unwrap_or("Dompet").to_string();
+            let kind: WalletKind = serde_json::from_value(val.get("kind").cloned().unwrap_or(json!("bank"))).unwrap_or(WalletKind::Bank);
+            let balance = val.get("balance").and_then(|v| v.as_i64()).unwrap_or(0);
+            let mode = serde_json::from_value(val.get("mode").cloned().unwrap_or(json!("personal"))).unwrap_or(WorkspaceMode::Personal);
+            let w = Wallet {
+                id: format!("w-{}", &Uuid::new_v4().to_string()[..8]),
+                name,
+                exclude_from_balance: kind == WalletKind::CreditCard,
+                icon: match kind {
+                    WalletKind::Bank => "🏦",
+                    WalletKind::Ewallet => "📱",
+                    WalletKind::Cash => "💵",
+                    WalletKind::CreditCard => "💳",
+                }.into(),
+                color: val.get("color").and_then(|v| v.as_str()).unwrap_or("#10B981").to_string(),
+                kind,
+                balance,
+                initial_balance: balance,
+                currency: "IDR".into(),
+                credit_limit: val.get("credit_limit").and_then(|v| v.as_i64()),
+                billing_date: Some(15),
+                due_date: Some(25),
+                mode,
+            };
+            {
+                let mut db = state.db.write().unwrap();
+                db.wallets.push(w.clone());
+            }
+            state.save();
+            Ok(serde_json::to_value(w).unwrap())
+        }
+        "update_wallet" => {
+            let id = val.get("id").and_then(|v| v.as_str()).unwrap_or("");
+            {
+                let mut db = state.db.write().unwrap();
+                if let Some(w) = db.wallets.iter_mut().find(|w| w.id == id) {
+                    if let Some(name) = val.get("name").and_then(|v| v.as_str()) {
+                        w.name = name.to_string();
+                    }
+                    if let Some(balance) = val.get("balance").and_then(|v| v.as_i64()) {
+                        w.balance = balance;
+                    }
+                }
+            }
+            state.save();
+            Ok(json!({ "ok": true }))
+        }
+        "delete_wallet" => {
+            let id = val.get("id").and_then(|v| v.as_str()).unwrap_or("");
+            {
+                let mut db = state.db.write().unwrap();
+                db.wallets.retain(|w| w.id != id);
+            }
+            state.save();
+            Ok(json!({ "ok": true }))
+        }
+        "create_category" => {
+            let cat = Category {
+                id: format!("cat-{}", &Uuid::new_v4().to_string()[..8]),
+                name: val.get("name").and_then(|v| v.as_str()).unwrap_or("Kategori").to_string(),
+                tx_type: val.get("tx_type").and_then(|v| v.as_str()).unwrap_or("expense").to_string(),
+                icon: val.get("icon").and_then(|v| v.as_str()).unwrap_or("🏷️").to_string(),
+                color: val.get("color").and_then(|v| v.as_str()).unwrap_or("#10B981").to_string(),
+                budget_group: val.get("budget_group").and_then(|v| v.as_str()).unwrap_or("wants").to_string(),
+                parent_id: val.get("parent_id").and_then(|v| v.as_str()).map(String::from),
+            };
+            {
+                let mut db = state.db.write().unwrap();
+                db.categories.push(cat.clone());
+            }
+            state.save();
+            Ok(serde_json::to_value(cat).unwrap())
+        }
+        "upsert_budget" => {
+            let category_id = val.get("category_id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+            let amount = val.get("amount").and_then(|v| v.as_i64()).unwrap_or(0);
+            let month = val.get("month").and_then(|v| v.as_u64()).unwrap_or(1) as u32;
+            let year = val.get("year").and_then(|v| v.as_i64()).unwrap_or(2026) as i32;
+            let group = val.get("group").and_then(|v| v.as_str()).unwrap_or("needs").to_string();
+            let mode = parse_mode(val.get("mode").and_then(|v| v.as_str()));
+            {
+                let mut db = state.db.write().unwrap();
+                if let Some(b) = db.budgets.iter_mut().find(|b| b.category_id == category_id && b.month == month && b.year == year && b.mode == mode) {
+                    b.amount = amount;
+                } else {
+                    db.budgets.push(Budget {
+                        id: format!("b-{}", &Uuid::new_v4().to_string()[..8]),
+                        category_id,
+                        amount,
+                        month,
+                        year,
+                        group,
+                        mode,
+                    });
+                }
+            }
+            state.save();
+            Ok(json!({ "ok": true }))
+        }
+        "copy_prev_budgets" => {
+            let month = val.get("month").and_then(|v| v.as_u64()).unwrap_or(1) as u32;
+            let year = val.get("year").and_then(|v| v.as_i64()).unwrap_or(2026) as i32;
+            let mode = parse_mode(val.get("mode").and_then(|v| v.as_str()));
+            {
+                let mut db = state.db.write().unwrap();
+                let existing: Vec<String> = db.budgets.iter().filter(|b| b.month == month && b.year == year && b.mode == mode).map(|b| b.category_id.clone()).collect();
+                let mut add = Vec::new();
+                for cat in &db.categories {
+                    if cat.tx_type == "expense" && cat.parent_id.is_none() && !existing.contains(&cat.id) {
+                        add.push(Budget {
+                            id: format!("b-{}", &Uuid::new_v4().to_string()[..8]),
+                            category_id: cat.id.clone(),
+                            amount: 500_000,
+                            month,
+                            year,
+                            group: cat.budget_group.clone(),
+                            mode: mode.clone(),
+                        });
+                    }
+                }
+                db.budgets.extend(add);
+            }
+            state.save();
+            Ok(json!({ "ok": true }))
+        }
+        "create_goal" => {
+            let goal = Goal {
+                id: format!("g-{}", &Uuid::new_v4().to_string()[..8]),
+                name: val.get("name").and_then(|v| v.as_str()).unwrap_or("Target").to_string(),
+                icon: val.get("icon").and_then(|v| v.as_str()).unwrap_or("🎯").to_string(),
+                color: val.get("color").and_then(|v| v.as_str()).unwrap_or("#10B981").to_string(),
+                target_amount: val.get("target_amount").and_then(|v| v.as_i64()).unwrap_or(1_000_000),
+                current_amount: val.get("current_amount").and_then(|v| v.as_i64()).unwrap_or(0),
+                locked_amount: 0,
+                deadline: val.get("deadline").and_then(|v| v.as_str()).unwrap_or("2027-12-31").to_string(),
+                wallet_id: None,
+                mode: parse_mode(val.get("mode").and_then(|v| v.as_str())),
+            };
+            {
+                let mut db = state.db.write().unwrap();
+                db.goals.push(goal.clone());
+            }
+            state.save();
+            Ok(serde_json::to_value(goal).unwrap())
+        }
+        "contribute_goal" => {
+            let id = val.get("id").and_then(|v| v.as_str()).unwrap_or("");
+            let amount = val.get("amount").and_then(|v| v.as_i64()).unwrap_or(0);
+            {
+                let mut db = state.db.write().unwrap();
+                if let Some(g) = db.goals.iter_mut().find(|g| g.id == id) {
+                    g.current_amount = (g.current_amount + amount).min(g.target_amount);
+                }
+            }
+            state.save();
+            Ok(json!({ "ok": true }))
+        }
+        "toggle_goal_lock" => {
+            let id = val.get("id").and_then(|v| v.as_str()).unwrap_or("");
+            {
+                let mut db = state.db.write().unwrap();
+                if let Some(g) = db.goals.iter_mut().find(|g| g.id == id) {
+                    g.locked_amount = if g.locked_amount > 0 { 0 } else { g.current_amount };
+                }
+            }
+            state.save();
+            Ok(json!({ "ok": true }))
+        }
+        "create_debt" => {
+            let amt = val.get("amount").and_then(|v| v.as_i64()).unwrap_or(0);
+            let debt = Debt {
+                id: format!("d-{}", &Uuid::new_v4().to_string()[..8]),
+                debt_type: val.get("debt_type").and_then(|v| v.as_str()).unwrap_or("owed_by_me").to_string(),
+                person_name: val.get("person_name").and_then(|v| v.as_str()).unwrap_or("Teman").to_string(),
+                person_icon: val.get("person_icon").and_then(|v| v.as_str()).unwrap_or("🧑").to_string(),
+                amount: amt,
+                remaining_amount: amt,
+                due_date: val.get("due_date").and_then(|v| v.as_str()).map(String::from),
+                description: val.get("description").and_then(|v| v.as_str()).unwrap_or("").to_string(),
+                is_paid: false,
+                is_archived: false,
+                wallet_id: val.get("wallet_id").and_then(|v| v.as_str()).map(String::from),
+                split_id: None,
+                payments: vec![],
+                mode: parse_mode(val.get("mode").and_then(|v| v.as_str())),
+            };
+            {
+                let mut db = state.db.write().unwrap();
+                db.debts.insert(0, debt.clone());
+            }
+            state.save();
+            Ok(serde_json::to_value(debt).unwrap())
+        }
+        "pay_debt" => {
+            let id = val.get("id").and_then(|v| v.as_str()).unwrap_or("");
+            let amount = val.get("amount").and_then(|v| v.as_i64()).unwrap_or(0);
+            {
+                let mut db = state.db.write().unwrap();
+                let today = Local::now().format("%Y-%m-%d").to_string();
+                let mut delta_info = None;
+                if let Some(d) = db.debts.iter_mut().find(|d| d.id == id) {
+                    let pay = amount.min(d.remaining_amount).max(0);
+                    d.remaining_amount -= pay;
+                    if d.remaining_amount == 0 {
+                        d.is_paid = true;
+                    }
+                    let wid = d.wallet_id.clone().unwrap_or_else(|| "w-bca".into());
+                    d.payments.push(DebtPayment {
+                        id: format!("dp-{}", &Uuid::new_v4().to_string()[..8]),
+                        amount: pay,
+                        date: today,
+                        wallet_id: wid.clone(),
+                        notes: "Pembayaran".into(),
+                    });
+                    let signed = if d.debt_type == "owed_by_me" { -pay } else { pay };
+                    delta_info = Some((wid, signed));
+                }
+                if let Some((wid, signed)) = delta_info {
+                    apply_wallet_delta(&mut db.wallets, &wid, signed);
+                }
+            }
+            state.save();
+            Ok(json!({ "ok": true }))
+        }
+        "archive_debt" => {
+            let id = val.get("id").and_then(|v| v.as_str()).unwrap_or("");
+            {
+                let mut db = state.db.write().unwrap();
+                if let Some(d) = db.debts.iter_mut().find(|d| d.id == id) {
+                    d.is_archived = !d.is_archived;
+                }
+            }
+            state.save();
+            Ok(json!({ "ok": true }))
+        }
+        "create_split" => {
+            let label = val.get("label").and_then(|v| v.as_str()).unwrap_or("Patungan").to_string();
+            let total = val.get("total").and_then(|v| v.as_i64()).unwrap_or(0);
+            let parts: Vec<String> = val
+                .get("participants")
+                .and_then(|v| v.as_array())
+                .map(|arr| arr.iter().filter_map(|x| x.as_str().map(String::from)).collect())
+                .unwrap_or_default();
+            let count = (parts.len() + 1).max(1) as i64;
+            let share = total / count;
+            let payer = state.db.read().unwrap().settings.full_name.clone();
+            let mut members = vec![SplitMember { name: payer.clone(), amount: share, is_me: true, is_paid: true }];
+            for p in parts {
+                if !p.trim().is_empty() {
+                    members.push(SplitMember { name: p.trim().to_string(), amount: share, is_me: false, is_paid: false });
+                }
+            }
+            let split = SplitBill {
+                id: format!("sp-{}", &Uuid::new_v4().to_string()[..8]),
+                label,
+                date: Local::now().format("%Y-%m-%d").to_string(),
+                total,
+                payer,
+                category_id: "cat-food".into(),
+                share_token: Uuid::new_v4().to_string()[..8].to_string(),
+                members,
+                items: vec![],
+            };
+            {
+                let mut db = state.db.write().unwrap();
+                db.splits.insert(0, split.clone());
+            }
+            state.save();
+            Ok(serde_json::to_value(split).unwrap())
+        }
+        "toggle_split_member" => {
+            let id = val.get("id").and_then(|v| v.as_str()).unwrap_or("");
+            let index = val.get("index").and_then(|v| v.as_u64()).unwrap_or(0) as usize;
+            {
+                let mut db = state.db.write().unwrap();
+                if let Some(sp) = db.splits.iter_mut().find(|s| s.id == id) {
+                    if let Some(m) = sp.members.get_mut(index) {
+                        m.is_paid = !m.is_paid;
+                    }
+                }
+            }
+            state.save();
+            Ok(json!({ "ok": true }))
+        }
+        "create_recurring" => {
+            let r = Recurring {
+                id: format!("rec-{}", &Uuid::new_v4().to_string()[..8]),
+                name: val.get("name").and_then(|v| v.as_str()).unwrap_or("Tagihan").to_string(),
+                amount: val.get("amount").and_then(|v| v.as_i64()).unwrap_or(0),
+                tx_type: val.get("tx_type").and_then(|v| v.as_str()).unwrap_or("expense").to_string(),
+                frequency: val.get("frequency").and_then(|v| v.as_str()).unwrap_or("monthly").to_string(),
+                next_date: val.get("next_date").and_then(|v| v.as_str()).unwrap_or("2026-12-25").to_string(),
+                category_id: "cat-bills".into(),
+                wallet_id: "w-bca".into(),
+                is_active: true,
+                mode: parse_mode(val.get("mode").and_then(|v| v.as_str())),
+            };
+            {
+                let mut db = state.db.write().unwrap();
+                db.recurrings.push(r.clone());
+            }
+            state.save();
+            Ok(serde_json::to_value(r).unwrap())
+        }
+        "toggle_recurring" => {
+            let id = val.get("id").and_then(|v| v.as_str()).unwrap_or("");
+            {
+                let mut db = state.db.write().unwrap();
+                if let Some(r) = db.recurrings.iter_mut().find(|r| r.id == id) {
+                    r.is_active = !r.is_active;
+                }
+            }
+            state.save();
+            Ok(json!({ "ok": true }))
+        }
+        "create_installment" => {
+            let total = val.get("total_amount").and_then(|v| v.as_i64()).unwrap_or(0);
+            let months = val.get("total_months").and_then(|v| v.as_u64()).unwrap_or(12).max(1) as u32;
+            let inst = Installment {
+                id: format!("inst-{}", &Uuid::new_v4().to_string()[..8]),
+                name: val.get("name").and_then(|v| v.as_str()).unwrap_or("Cicilan").to_string(),
+                total_amount: total,
+                monthly_amount: total / months as i64,
+                total_months: months,
+                paid_months: 0,
+                start_date: Local::now().format("%Y-%m-%d").to_string(),
+                wallet_id: "w-cc-bca".into(),
+                status: "active".into(),
+            };
+            {
+                let mut db = state.db.write().unwrap();
+                db.installments.push(inst.clone());
+            }
+            state.save();
+            Ok(serde_json::to_value(inst).unwrap())
+        }
+        "pay_installment" => {
+            let id = val.get("id").and_then(|v| v.as_str()).unwrap_or("");
+            {
+                let mut db = state.db.write().unwrap();
+                let mut pay_info = None;
+                if let Some(inst) = db.installments.iter_mut().find(|i| i.id == id) {
+                    if inst.paid_months < inst.total_months {
+                        inst.paid_months += 1;
+                        if inst.paid_months >= inst.total_months {
+                            inst.status = "completed".into();
+                        }
+                        pay_info = Some((inst.wallet_id.clone(), inst.monthly_amount));
+                    }
+                }
+                if let Some((wid, amt)) = pay_info {
+                    apply_wallet_delta(&mut db.wallets, &wid, -amt);
+                }
+            }
+            state.save();
+            Ok(json!({ "ok": true }))
+        }
+        "create_asset" => {
+            let fa = FixedAsset {
+                id: format!("fa-{}", &Uuid::new_v4().to_string()[..8]),
+                name: val.get("name").and_then(|v| v.as_str()).unwrap_or("Aset").to_string(),
+                category: val.get("category").and_then(|v| v.as_str()).unwrap_or("gold").to_string(),
+                purchase_price: val.get("purchase_price").and_then(|v| v.as_i64()).unwrap_or(0),
+                current_value: val.get("current_value").and_then(|v| v.as_i64()).unwrap_or(0),
+                purchase_date: Local::now().format("%Y-%m-%d").to_string(),
+                is_sold: false,
+                mode: parse_mode(val.get("mode").and_then(|v| v.as_str())),
+            };
+            {
+                let mut db = state.db.write().unwrap();
+                db.fixed_assets.push(fa.clone());
+            }
+            state.save();
+            Ok(serde_json::to_value(fa).unwrap())
+        }
+        "create_investment" => {
+            let inv = Investment {
+                id: format!("inv-{}", &Uuid::new_v4().to_string()[..8]),
+                name: val.get("name").and_then(|v| v.as_str()).unwrap_or("Saham").to_string(),
+                symbol: val.get("symbol").and_then(|v| v.as_str()).unwrap_or("BBCA").to_string(),
+                asset_type: val.get("asset_type").and_then(|v| v.as_str()).unwrap_or("stock").to_string(),
+                quantity: val.get("quantity").and_then(|v| v.as_f64()).unwrap_or(1.0),
+                avg_buy_price: val.get("avg_buy_price").and_then(|v| v.as_i64()).unwrap_or(0),
+                current_price: val.get("current_price").and_then(|v| v.as_i64()).unwrap_or(0),
+                mode: parse_mode(val.get("mode").and_then(|v| v.as_str())),
+            };
+            {
+                let mut db = state.db.write().unwrap();
+                db.investments.push(inv.clone());
+            }
+            state.save();
+            Ok(serde_json::to_value(inv).unwrap())
+        }
+        "toggle_no_spend" => {
+            let date = val
+                .get("date")
+                .and_then(|v| v.as_str())
+                .map(String::from)
+                .unwrap_or_else(|| Local::now().format("%Y-%m-%d").to_string());
+            {
+                let mut db = state.db.write().unwrap();
+                if let Some(pos) = db.streak.no_spend_dates.iter().position(|d| d == &date) {
+                    db.streak.no_spend_dates.remove(pos);
+                } else {
+                    db.streak.no_spend_dates.push(date);
+                    db.streak.xp += 25;
+                }
+            }
+            state.save();
+            Ok(json!({ "ok": true }))
+        }
+        "use_shield" => {
+            let ok = {
+                let mut db = state.db.write().unwrap();
+                if db.streak.shields_available > 0 {
+                    db.streak.shields_available -= 1;
+                    db.streak.current_streak += 1;
+                    true
+                } else {
+                    false
+                }
+            };
+            state.save();
+            Ok(json!({ "ok": ok }))
+        }
+        "savvy_chat" => {
+            let message = val.get("message").and_then(|v| v.as_str()).unwrap_or("").to_string();
+            let msg = {
+                let mut db = state.db.write().unwrap();
+                let now = Local::now().format("%Y-%m-%d %H:%M").to_string();
+                db.savvy_messages.push(SavvyMessage {
+                    id: format!("sm-{}", &Uuid::new_v4().to_string()[..8]),
+                    role: "user".into(),
+                    content: message.clone(),
+                    timestamp: now.clone(),
+                });
+                let reply = generate_savvy_reply(&db, &message);
+                let msg = SavvyMessage {
+                    id: format!("sm-{}", &Uuid::new_v4().to_string()[..8]),
+                    role: "assistant".into(),
+                    content: reply,
+                    timestamp: now,
+                };
+                db.savvy_messages.push(msg.clone());
+                msg
+            };
+            state.save();
+            Ok(serde_json::to_value(msg).unwrap())
+        }
+        "savvy_ocr" => {
+            let raw = val.get("raw_text").and_then(|v| v.as_str()).unwrap_or("");
+            let today = Local::now().format("%Y-%m-%d").to_string();
+            Ok(serde_json::to_value(parse_receipt_text(raw, &today)).unwrap())
+        }
+        "add_memory" => {
+            let mem = SavvyMemory {
+                id: format!("mem-{}", &Uuid::new_v4().to_string()[..8]),
+                content: val.get("content").and_then(|v| v.as_str()).unwrap_or("").to_string(),
+                created_at: Local::now().format("%Y-%m-%d").to_string(),
+            };
+            {
+                let mut db = state.db.write().unwrap();
+                db.savvy_memories.push(mem.clone());
+            }
+            state.save();
+            Ok(serde_json::to_value(mem).unwrap())
+        }
+        "delete_memory" => {
+            let id = val.get("id").and_then(|v| v.as_str()).unwrap_or("");
+            {
+                let mut db = state.db.write().unwrap();
+                db.savvy_memories.retain(|m| m.id != id);
+            }
+            state.save();
+            Ok(json!({ "ok": true }))
+        }
+        "save_note" => {
+            let note: MonthlyNote = serde_json::from_value(val).map_err(|e| e.to_string())?;
+            {
+                let mut db = state.db.write().unwrap();
+                if let Some(n) = db.monthly_notes.iter_mut().find(|n| n.ym == note.ym) {
+                    n.content = note.content;
+                } else {
+                    db.monthly_notes.push(note);
+                }
+            }
+            state.save();
+            Ok(json!({ "ok": true }))
+        }
+        "read_notifications" => {
+            {
+                let mut db = state.db.write().unwrap();
+                for n in &mut db.notifications {
+                    n.is_read = true;
+                }
+            }
+            state.save();
+            Ok(json!({ "ok": true }))
+        }
+        "update_settings" => {
+            let req: UserSettings = serde_json::from_value(val).map_err(|e| e.to_string())?;
+            {
+                let mut db = state.db.write().unwrap();
+                db.settings = req;
+            }
+            state.save();
+            Ok(json!({ "ok": true }))
+        }
+        "reset_db" => {
+            {
+                let mut db = state.db.write().unwrap();
+                *db = default_seed();
+            }
+            state.save();
+            Ok(json!({ "ok": true }))
+        }
+        "export_csv" => {
+            let db = state.db.read().unwrap().clone();
+            Ok(json!({ "csv": build_csv(&db) }))
+        }
+        _ => Err(format!("Unknown action: {action}")),
+    }
+}

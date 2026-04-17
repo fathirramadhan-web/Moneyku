@@ -1,8 +1,16 @@
 [package]
 name = "moneyku"
-version = "1.0.0"
+version = "2.0.0"
 edition = "2021"
-description = "Moneyku - Personal, Couple & Business Finance App in Rust"
+description = "Moneyku - Personal, Couple & Business Finance App in Rust + Flutter"
+
+[lib]
+name = "moneyku_core"
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "moneyku"
+path = "src/main.rs"
 
 [dependencies]
 axum = "0.7"

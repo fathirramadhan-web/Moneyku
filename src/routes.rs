@@ -1,3 +1,6 @@
+use crate::actions::{
+    apply_wallet_delta, build_csv, insert_transaction_inner, parse_mode, CreateTxReq,
+};
 use crate::finance::{
     compute_health_report, eval_math_expr, generate_savvy_reply, parse_receipt_text, HealthReport,
     ParsedReceipt,
@@ -75,14 +78,6 @@ pub struct StateResponse {
     pub ym: String,
 }
 
-fn parse_mode(s: Option<&str>) -> WorkspaceMode {
-    match s.unwrap_or("personal") {
-        "couple" => WorkspaceMode::Couple,
-        "business" => WorkspaceMode::Business,
-        _ => WorkspaceMode::Personal,
-    }
-}
-
 async fn get_state(
     State(state): State<AppState>,
     Query(q): Query<StateQuery>,
@@ -93,12 +88,7 @@ async fn get_state(
         .unwrap_or_else(|| Local::now().format("%Y-%m").to_string());
     let db = state.db.read().unwrap().clone();
     let report = compute_health_report(&db, &mode, &ym, 15);
-    Json(StateResponse {
-        db,
-        report,
-        mode,
-        ym,
-    })
+    Json(StateResponse { db, report, mode, ym })
 }
 
 #[derive(Deserialize)]
@@ -111,78 +101,6 @@ async fn eval_math(Json(req): Json<MathReq>) -> Json<Value> {
         Ok(value) => Json(json!({ "ok": true, "value": value })),
         Err(err) => Json(json!({ "ok": false, "error": err })),
     }
-}
-
-#[derive(Deserialize)]
-pub struct CreateTxReq {
-    pub tx_type: String,
-    pub amount: i64,
-    pub date: Option<String>,
-    pub time: Option<String>,
-    pub description: Option<String>,
-    pub category_id: Option<String>,
-    pub wallet_id: String,
-    pub to_wallet_id: Option<String>,
-    pub admin_fee: Option<i64>,
-    pub notes: Option<String>,
-    pub mode: Option<WorkspaceMode>,
-    pub is_prive: Option<bool>,
-}
-
-fn apply_wallet_delta(wallets: &mut [Wallet], wallet_id: &str, delta: i64) {
-    if let Some(w) = wallets.iter_mut().find(|w| w.id == wallet_id) {
-        w.balance += delta;
-    }
-}
-
-pub fn insert_transaction_inner(db: &mut AppDatabase, req: CreateTxReq) -> Transaction {
-    let id = format!("tx-{}", &Uuid::new_v4().to_string()[..8]);
-    let date = req
-        .date
-        .unwrap_or_else(|| Local::now().format("%Y-%m-%d").to_string());
-    let time = req
-        .time
-        .unwrap_or_else(|| Local::now().format("%H:%M").to_string());
-    let mode = req.mode.unwrap_or(WorkspaceMode::Personal);
-    let admin_fee = req.admin_fee.unwrap_or(0);
-
-    match req.tx_type.as_str() {
-        "expense" => apply_wallet_delta(&mut db.wallets, &req.wallet_id, -req.amount),
-        "income" => apply_wallet_delta(&mut db.wallets, &req.wallet_id, req.amount),
-        "transfer" => {
-            apply_wallet_delta(&mut db.wallets, &req.wallet_id, -(req.amount + admin_fee));
-            if let Some(ref to_id) = req.to_wallet_id {
-                apply_wallet_delta(&mut db.wallets, to_id, req.amount);
-            }
-        }
-        _ => {}
-    }
-
-    let tx = Transaction {
-        id,
-        tx_type: req.tx_type,
-        amount: req.amount,
-        date,
-        time,
-        description: req
-            .description
-            .filter(|s| !s.trim().is_empty())
-            .unwrap_or_else(|| "Transaksi".into()),
-        category_id: req.category_id,
-        wallet_id: req.wallet_id,
-        to_wallet_id: req.to_wallet_id,
-        admin_fee,
-        notes: req.notes.unwrap_or_default(),
-        mode,
-        approval_status: "approved".into(),
-        submitted_by: db.settings.full_name.clone(),
-        is_prive: req.is_prive.unwrap_or(false),
-        split_id: None,
-    };
-
-    db.transactions.insert(0, tx.clone());
-    db.streak.xp += 15;
-    tx
 }
 
 async fn create_transaction(
@@ -210,11 +128,7 @@ async fn delete_transaction(
                     "expense" => apply_wallet_delta(&mut db.wallets, &tx.wallet_id, tx.amount),
                     "income" => apply_wallet_delta(&mut db.wallets, &tx.wallet_id, -tx.amount),
                     "transfer" => {
-                        apply_wallet_delta(
-                            &mut db.wallets,
-                            &tx.wallet_id,
-                            tx.amount + tx.admin_fee,
-                        );
+                        apply_wallet_delta(&mut db.wallets, &tx.wallet_id, tx.amount + tx.admin_fee);
                         if let Some(ref to_id) = tx.to_wallet_id {
                             apply_wallet_delta(&mut db.wallets, to_id, -tx.amount);
                         }
@@ -228,10 +142,7 @@ async fn delete_transaction(
     Json(json!({ "ok": true }))
 }
 
-async fn approve_transaction(
-    State(state): State<AppState>,
-    Path(id): Path<String>,
-) -> Json<Value> {
+async fn approve_transaction(State(state): State<AppState>, Path(id): Path<String>) -> Json<Value> {
     {
         let mut db = state.db.write().unwrap();
         if let Some(idx) = db.transactions.iter().position(|t| t.id == id) {
@@ -250,10 +161,7 @@ async fn approve_transaction(
     Json(json!({ "ok": true }))
 }
 
-async fn reject_transaction(
-    State(state): State<AppState>,
-    Path(id): Path<String>,
-) -> Json<Value> {
+async fn reject_transaction(State(state): State<AppState>, Path(id): Path<String>) -> Json<Value> {
     {
         let mut db = state.db.write().unwrap();
         if let Some(tx) = db.transactions.iter_mut().find(|t| t.id == id) {
@@ -382,18 +290,12 @@ struct UpsertBudgetReq {
     mode: Option<WorkspaceMode>,
 }
 
-async fn upsert_budget(
-    State(state): State<AppState>,
-    Json(req): Json<UpsertBudgetReq>,
-) -> Json<Value> {
+async fn upsert_budget(State(state): State<AppState>, Json(req): Json<UpsertBudgetReq>) -> Json<Value> {
     {
         let mut db = state.db.write().unwrap();
         let mode = req.mode.unwrap_or(WorkspaceMode::Personal);
         if let Some(b) = db.budgets.iter_mut().find(|b| {
-            b.category_id == req.category_id
-                && b.month == req.month
-                && b.year == req.year
-                && b.mode == mode
+            b.category_id == req.category_id && b.month == req.month && b.year == req.year && b.mode == mode
         }) {
             b.amount = req.amount;
         } else {
@@ -419,10 +321,7 @@ struct CopyBudgetReq {
     mode: Option<WorkspaceMode>,
 }
 
-async fn copy_prev_budgets(
-    State(state): State<AppState>,
-    Json(req): Json<CopyBudgetReq>,
-) -> Json<Value> {
+async fn copy_prev_budgets(State(state): State<AppState>, Json(req): Json<CopyBudgetReq>) -> Json<Value> {
     {
         let mut db = state.db.write().unwrap();
         let mode = req.mode.unwrap_or(WorkspaceMode::Personal);
@@ -463,10 +362,7 @@ struct CreateGoalReq {
     mode: Option<WorkspaceMode>,
 }
 
-async fn create_goal(
-    State(state): State<AppState>,
-    Json(req): Json<CreateGoalReq>,
-) -> Json<Goal> {
+async fn create_goal(State(state): State<AppState>, Json(req): Json<CreateGoalReq>) -> Json<Goal> {
     let goal = Goal {
         id: format!("g-{}", &Uuid::new_v4().to_string()[..8]),
         name: req.name,
@@ -511,11 +407,7 @@ async fn toggle_goal_lock(State(state): State<AppState>, Path(id): Path<String>)
     {
         let mut db = state.db.write().unwrap();
         if let Some(g) = db.goals.iter_mut().find(|g| g.id == id) {
-            if g.locked_amount > 0 {
-                g.locked_amount = 0;
-            } else {
-                g.locked_amount = g.current_amount;
-            }
+            g.locked_amount = if g.locked_amount > 0 { 0 } else { g.current_amount };
         }
     }
     state.save();
@@ -534,10 +426,7 @@ struct CreateDebtReq {
     mode: Option<WorkspaceMode>,
 }
 
-async fn create_debt(
-    State(state): State<AppState>,
-    Json(req): Json<CreateDebtReq>,
-) -> Json<Debt> {
+async fn create_debt(State(state): State<AppState>, Json(req): Json<CreateDebtReq>) -> Json<Debt> {
     let debt = Debt {
         id: format!("d-{}", &Uuid::new_v4().to_string()[..8]),
         debt_type: req.debt_type,
@@ -584,10 +473,7 @@ async fn pay_debt(
             if d.remaining_amount == 0 {
                 d.is_paid = true;
             }
-            let wid = req
-                .wallet_id
-                .or_else(|| d.wallet_id.clone())
-                .unwrap_or_else(|| "w-bca".into());
+            let wid = req.wallet_id.or_else(|| d.wallet_id.clone()).unwrap_or_else(|| "w-bca".into());
             d.payments.push(DebtPayment {
                 id: format!("dp-{}", &Uuid::new_v4().to_string()[..8]),
                 amount: pay,
@@ -595,11 +481,7 @@ async fn pay_debt(
                 wallet_id: wid.clone(),
                 notes: req.notes.unwrap_or_else(|| "Pembayaran".into()),
             });
-            let signed = if d.debt_type == "owed_by_me" {
-                -pay
-            } else {
-                pay
-            };
+            let signed = if d.debt_type == "owed_by_me" { -pay } else { pay };
             wallet_delta = Some((wid, signed));
         }
         if let Some((wid, delta)) = wallet_delta {
@@ -629,30 +511,14 @@ struct CreateSplitReq {
     category_id: Option<String>,
 }
 
-async fn create_split(
-    State(state): State<AppState>,
-    Json(req): Json<CreateSplitReq>,
-) -> Json<SplitBill> {
+async fn create_split(State(state): State<AppState>, Json(req): Json<CreateSplitReq>) -> Json<SplitBill> {
     let count = (req.participants.len() + 1) as i64;
     let share = req.total / count.max(1);
-    let payer = {
-        let db = state.db.read().unwrap();
-        db.settings.full_name.clone()
-    };
-    let mut members = vec![SplitMember {
-        name: payer.clone(),
-        amount: share,
-        is_me: true,
-        is_paid: true,
-    }];
+    let payer = state.db.read().unwrap().settings.full_name.clone();
+    let mut members = vec![SplitMember { name: payer.clone(), amount: share, is_me: true, is_paid: true }];
     for p in req.participants {
         if !p.trim().is_empty() {
-            members.push(SplitMember {
-                name: p.trim().to_string(),
-                amount: share,
-                is_me: false,
-                is_paid: false,
-            });
+            members.push(SplitMember { name: p.trim().to_string(), amount: share, is_me: false, is_paid: false });
         }
     }
     let split = SplitBill {
@@ -708,10 +574,7 @@ struct CreateRecurringReq {
     mode: Option<WorkspaceMode>,
 }
 
-async fn create_recurring(
-    State(state): State<AppState>,
-    Json(req): Json<CreateRecurringReq>,
-) -> Json<Recurring> {
+async fn create_recurring(State(state): State<AppState>, Json(req): Json<CreateRecurringReq>) -> Json<Recurring> {
     let r = Recurring {
         id: format!("rec-{}", &Uuid::new_v4().to_string()[..8]),
         name: req.name,
@@ -751,10 +614,7 @@ struct CreateInstallmentReq {
     wallet_id: Option<String>,
 }
 
-async fn create_installment(
-    State(state): State<AppState>,
-    Json(req): Json<CreateInstallmentReq>,
-) -> Json<Installment> {
+async fn create_installment(State(state): State<AppState>, Json(req): Json<CreateInstallmentReq>) -> Json<Installment> {
     let monthly = req.total_amount / req.total_months.max(1) as i64;
     let inst = Installment {
         id: format!("inst-{}", &Uuid::new_v4().to_string()[..8]),
@@ -805,10 +665,7 @@ struct CreateAssetReq {
     mode: Option<WorkspaceMode>,
 }
 
-async fn create_fixed_asset(
-    State(state): State<AppState>,
-    Json(req): Json<CreateAssetReq>,
-) -> Json<FixedAsset> {
+async fn create_fixed_asset(State(state): State<AppState>, Json(req): Json<CreateAssetReq>) -> Json<FixedAsset> {
     let fa = FixedAsset {
         id: format!("fa-{}", &Uuid::new_v4().to_string()[..8]),
         name: req.name,
@@ -838,10 +695,7 @@ struct CreateInvReq {
     mode: Option<WorkspaceMode>,
 }
 
-async fn create_investment(
-    State(state): State<AppState>,
-    Json(req): Json<CreateInvReq>,
-) -> Json<Investment> {
+async fn create_investment(State(state): State<AppState>, Json(req): Json<CreateInvReq>) -> Json<Investment> {
     let inv = Investment {
         id: format!("inv-{}", &Uuid::new_v4().to_string()[..8]),
         name: req.name,
@@ -865,13 +719,8 @@ struct NoSpendReq {
     date: Option<String>,
 }
 
-async fn toggle_no_spend(
-    State(state): State<AppState>,
-    Json(req): Json<NoSpendReq>,
-) -> Json<Value> {
-    let date = req
-        .date
-        .unwrap_or_else(|| Local::now().format("%Y-%m-%d").to_string());
+async fn toggle_no_spend(State(state): State<AppState>, Json(req): Json<NoSpendReq>) -> Json<Value> {
+    let date = req.date.unwrap_or_else(|| Local::now().format("%Y-%m-%d").to_string());
     {
         let mut db = state.db.write().unwrap();
         if let Some(pos) = db.streak.no_spend_dates.iter().position(|d| d == &date) {
@@ -905,10 +754,7 @@ struct ChatReq {
     message: String,
 }
 
-async fn savvy_chat(
-    State(state): State<AppState>,
-    Json(req): Json<ChatReq>,
-) -> Json<SavvyMessage> {
+async fn savvy_chat(State(state): State<AppState>, Json(req): Json<ChatReq>) -> Json<SavvyMessage> {
     let reply_msg = {
         let mut db = state.db.write().unwrap();
         let now = Local::now().format("%Y-%m-%d %H:%M").to_string();
@@ -947,10 +793,7 @@ struct MemoryReq {
     content: String,
 }
 
-async fn add_savvy_memory(
-    State(state): State<AppState>,
-    Json(req): Json<MemoryReq>,
-) -> Json<SavvyMemory> {
+async fn add_savvy_memory(State(state): State<AppState>, Json(req): Json<MemoryReq>) -> Json<SavvyMemory> {
     let mem = SavvyMemory {
         id: format!("mem-{}", &Uuid::new_v4().to_string()[..8]),
         content: req.content,
@@ -964,10 +807,7 @@ async fn add_savvy_memory(
     Json(mem)
 }
 
-async fn delete_savvy_memory(
-    State(state): State<AppState>,
-    Path(id): Path<String>,
-) -> Json<Value> {
+async fn delete_savvy_memory(State(state): State<AppState>, Path(id): Path<String>) -> Json<Value> {
     {
         let mut db = state.db.write().unwrap();
         db.savvy_memories.retain(|m| m.id != id);
@@ -976,10 +816,7 @@ async fn delete_savvy_memory(
     Json(json!({ "ok": true }))
 }
 
-async fn save_monthly_note(
-    State(state): State<AppState>,
-    Json(req): Json<MonthlyNote>,
-) -> Json<Value> {
+async fn save_monthly_note(State(state): State<AppState>, Json(req): Json<MonthlyNote>) -> Json<Value> {
     {
         let mut db = state.db.write().unwrap();
         if let Some(n) = db.monthly_notes.iter_mut().find(|n| n.ym == req.ym) {
@@ -1003,10 +840,7 @@ async fn read_all_notifications(State(state): State<AppState>) -> Json<Value> {
     Json(json!({ "ok": true }))
 }
 
-async fn update_settings(
-    State(state): State<AppState>,
-    Json(req): Json<UserSettings>,
-) -> Json<Value> {
+async fn update_settings(State(state): State<AppState>, Json(req): Json<UserSettings>) -> Json<Value> {
     {
         let mut db = state.db.write().unwrap();
         db.settings = req;
@@ -1026,42 +860,12 @@ async fn reset_database(State(state): State<AppState>) -> Json<Value> {
 
 async fn export_csv(State(state): State<AppState>) -> impl IntoResponse {
     let db = state.db.read().unwrap().clone();
-    let mut csv = String::from("Tanggal,Waktu,Mode,Tipe,Deskripsi,Kategori,Dompet,Nominal,Catatan\n");
-    for tx in &db.transactions {
-        let cat_name = tx
-            .category_id
-            .as_ref()
-            .and_then(|cid| db.categories.iter().find(|c| &c.id == cid))
-            .map(|c| c.name.as_str())
-            .unwrap_or("-");
-        let wallet_name = db
-            .wallets
-            .iter()
-            .find(|w| w.id == tx.wallet_id)
-            .map(|w| w.name.as_str())
-            .unwrap_or("-");
-        csv.push_str(&format!(
-            "{},{},{:?},{},{},{},{},{},{}\n",
-            tx.date,
-            tx.time,
-            tx.mode,
-            tx.tx_type,
-            tx.description.replace(',', " "),
-            cat_name.replace(',', " "),
-            wallet_name.replace(',', " "),
-            tx.amount,
-            tx.notes.replace(',', " ")
-        ));
-    }
     (
         [
             (header::CONTENT_TYPE, "text/csv; charset=utf-8"),
-            (
-                header::CONTENT_DISPOSITION,
-                "attachment; filename=\"moneyku-transaksi.csv\"",
-            ),
+            (header::CONTENT_DISPOSITION, "attachment; filename=\"moneyku-transaksi.csv\""),
         ],
-        csv,
+        build_csv(&db),
     )
 }
 
@@ -1072,12 +876,7 @@ mod tests {
     #[test]
     fn test_transaction_updates_wallet_balance() {
         let mut db = default_seed();
-        let before = db
-            .wallets
-            .iter()
-            .find(|w| w.id == "w-cash")
-            .unwrap()
-            .balance;
+        let before = db.wallets.iter().find(|w| w.id == "w-cash").unwrap().balance;
         insert_transaction_inner(
             &mut db,
             CreateTxReq {
@@ -1095,12 +894,7 @@ mod tests {
                 is_prive: None,
             },
         );
-        let after = db
-            .wallets
-            .iter()
-            .find(|w| w.id == "w-cash")
-            .unwrap()
-            .balance;
+        let after = db.wallets.iter().find(|w| w.id == "w-cash").unwrap().balance;
         assert_eq!(after, before - 25_000);
     }
 
