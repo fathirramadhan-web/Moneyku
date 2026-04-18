@@ -59,6 +59,11 @@ flutter:
   uses-material-design: true
   assets:
     - assets/icon/moneyku_icon.png
+    - assets/mascot/moku_egg.png
+    - assets/mascot/moku_happy.png
+    - assets/mascot/moku_master.png
+    - assets/mascot/moku_ai.png
+    - assets/mascot/moku_avatar.png
 
   # To add assets to your application, add an assets section, like this:
   # assets:

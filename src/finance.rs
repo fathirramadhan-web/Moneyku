@@ -282,7 +282,8 @@ pub fn compute_health_report(
     let liabilities = debt_liabilities + cc_liabilities;
     let net_worth = liquid_assets + investment_assets + fixed_assets_value - liabilities;
 
-    let emergency_fund_target = (monthly_expense.max(3_000_000)) * 3;
+    let mult = (db.settings.emergency_multiplier.max(1)) as i64;
+    let emergency_fund_target = (monthly_expense.max(3_000_000)) * mult;
     let emergency_fund_covered = db
         .goals
         .iter()
@@ -335,7 +336,10 @@ pub fn compute_health_report(
         ));
     }
     if emergency_fund_covered >= emergency_fund_target {
-        insights.push("Target Dana Darurat 3x pengeluaran bulanan sudah terpenuhi.".into());
+        insights.push(format!(
+            "Target Dana Darurat {}x pengeluaran bulanan sudah terpenuhi.",
+            mult
+        ));
     }
     if liabilities > 0 {
         insights.push(format!(

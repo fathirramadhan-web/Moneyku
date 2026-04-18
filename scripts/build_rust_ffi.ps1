@@ -10,13 +10,16 @@ Copy-Item -Force "target\release\moneyku_core.dll" "moneyku_core.dll"
 
 Write-Host "Building Android libmoneyku_core.so (x86_64 & aarch64)..."
 $ndkBin = "H:\Android\Sdk\ndk\27.0.12077973\toolchains\llvm\prebuilt\windows-x86_64\bin"
+$ndkClangLib = "H:\Android\Sdk\ndk\27.0.12077973\toolchains\llvm\prebuilt\windows-x86_64\lib\clang\18\lib\linux"
 $env:CC_x86_64_linux_android = "$ndkBin\x86_64-linux-android26-clang.cmd"
 $env:AR_x86_64_linux_android = "$ndkBin\llvm-ar.exe"
 $env:CARGO_TARGET_X86_64_LINUX_ANDROID_LINKER = "$ndkBin\x86_64-linux-android26-clang.cmd"
+$env:CARGO_TARGET_X86_64_LINUX_ANDROID_RUSTFLAGS = "-L $ndkClangLib\x86_64"
 
 $env:CC_aarch64_linux_android = "$ndkBin\aarch64-linux-android26-clang.cmd"
 $env:AR_aarch64_linux_android = "$ndkBin\llvm-ar.exe"
 $env:CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER = "$ndkBin\aarch64-linux-android26-clang.cmd"
+$env:CARGO_TARGET_AARCH64_LINUX_ANDROID_RUSTFLAGS = "-L $ndkClangLib\aarch64"
 
 cargo +stable-x86_64-pc-windows-gnu build --release --offline --lib --target x86_64-linux-android --target aarch64-linux-android
 

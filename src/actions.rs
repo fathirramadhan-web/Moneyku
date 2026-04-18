@@ -20,6 +20,25 @@ pub fn apply_wallet_delta(wallets: &mut [Wallet], wallet_id: &str, delta: i64) {
     }
 }
 
+fn delete_tx_inner(db: &mut AppDatabase, id: &str) {
+    if let Some(pos) = db.transactions.iter().position(|t| t.id == id) {
+        let tx = db.transactions.remove(pos);
+        if tx.approval_status == "approved" {
+            match tx.tx_type.as_str() {
+                "expense" => apply_wallet_delta(&mut db.wallets, &tx.wallet_id, tx.amount),
+                "income" => apply_wallet_delta(&mut db.wallets, &tx.wallet_id, -tx.amount),
+                "transfer" => {
+                    apply_wallet_delta(&mut db.wallets, &tx.wallet_id, tx.amount + tx.admin_fee);
+                    if let Some(ref to_id) = tx.to_wallet_id {
+                        apply_wallet_delta(&mut db.wallets, to_id, -tx.amount);
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+}
+
 #[derive(Deserialize)]
 pub struct CreateTxReq {
     pub tx_type: String,
@@ -158,16 +177,76 @@ pub fn dispatch_action(state: &AppState, action: &str, payload: &str) -> Result<
             let id = val.get("id").and_then(|v| v.as_str()).unwrap_or("");
             {
                 let mut db = state.db.write().unwrap();
+                delete_tx_inner(&mut db, id);
+            }
+            state.save();
+            Ok(json!({ "ok": true }))
+        }
+        "batch_delete_tx" => {
+            let ids: Vec<String> = val
+                .get("ids")
+                .and_then(|v| v.as_array())
+                .map(|arr| arr.iter().filter_map(|x| x.as_str().map(String::from)).collect())
+                .unwrap_or_default();
+            {
+                let mut db = state.db.write().unwrap();
+                for id in &ids {
+                    delete_tx_inner(&mut db, id);
+                }
+            }
+            state.save();
+            Ok(json!({ "ok": true, "deleted": ids.len() }))
+        }
+        "update_tx" => {
+            let id = val.get("id").and_then(|v| v.as_str()).unwrap_or("");
+            {
+                let mut db = state.db.write().unwrap();
                 if let Some(pos) = db.transactions.iter().position(|t| t.id == id) {
-                    let tx = db.transactions.remove(pos);
-                    if tx.approval_status == "approved" {
-                        match tx.tx_type.as_str() {
-                            "expense" => apply_wallet_delta(&mut db.wallets, &tx.wallet_id, tx.amount),
-                            "income" => apply_wallet_delta(&mut db.wallets, &tx.wallet_id, -tx.amount),
+                    let old = db.transactions[pos].clone();
+                    if old.approval_status == "approved" {
+                        match old.tx_type.as_str() {
+                            "expense" => apply_wallet_delta(&mut db.wallets, &old.wallet_id, old.amount),
+                            "income" => apply_wallet_delta(&mut db.wallets, &old.wallet_id, -old.amount),
                             "transfer" => {
-                                apply_wallet_delta(&mut db.wallets, &tx.wallet_id, tx.amount + tx.admin_fee);
-                                if let Some(ref to_id) = tx.to_wallet_id {
-                                    apply_wallet_delta(&mut db.wallets, to_id, -tx.amount);
+                                apply_wallet_delta(&mut db.wallets, &old.wallet_id, old.amount + old.admin_fee);
+                                if let Some(ref to_id) = old.to_wallet_id {
+                                    apply_wallet_delta(&mut db.wallets, to_id, -old.amount);
+                                }
+                            }
+                            _ => {}
+                        }
+                    }
+                    let tx = &mut db.transactions[pos];
+                    if let Some(v) = val.get("tx_type").and_then(|x| x.as_str()) {
+                        tx.tx_type = v.to_string();
+                    }
+                    if let Some(v) = val.get("amount").and_then(|x| x.as_i64()) {
+                        tx.amount = v;
+                    }
+                    if let Some(v) = val.get("date").and_then(|x| x.as_str()) {
+                        tx.date = v.to_string();
+                    }
+                    if let Some(v) = val.get("description").and_then(|x| x.as_str()) {
+                        tx.description = v.to_string();
+                    }
+                    if let Some(v) = val.get("notes").and_then(|x| x.as_str()) {
+                        tx.notes = v.to_string();
+                    }
+                    if let Some(v) = val.get("category_id").and_then(|x| x.as_str()) {
+                        tx.category_id = Some(v.to_string());
+                    }
+                    if let Some(v) = val.get("wallet_id").and_then(|x| x.as_str()) {
+                        tx.wallet_id = v.to_string();
+                    }
+                    let updated = tx.clone();
+                    if updated.approval_status == "approved" {
+                        match updated.tx_type.as_str() {
+                            "expense" => apply_wallet_delta(&mut db.wallets, &updated.wallet_id, -updated.amount),
+                            "income" => apply_wallet_delta(&mut db.wallets, &updated.wallet_id, updated.amount),
+                            "transfer" => {
+                                apply_wallet_delta(&mut db.wallets, &updated.wallet_id, -(updated.amount + updated.admin_fee));
+                                if let Some(ref to_id) = updated.to_wallet_id {
+                                    apply_wallet_delta(&mut db.wallets, to_id, updated.amount);
                                 }
                             }
                             _ => {}
@@ -177,6 +256,91 @@ pub fn dispatch_action(state: &AppState, action: &str, payload: &str) -> Result<
             }
             state.save();
             Ok(json!({ "ok": true }))
+        }
+        "batch_create_tx" => {
+            let text = val.get("text").and_then(|v| v.as_str()).unwrap_or("");
+            let wallet_id = val
+                .get("wallet_id")
+                .and_then(|v| v.as_str())
+                .unwrap_or("w-bca")
+                .to_string();
+            let mode = parse_mode(val.get("mode").and_then(|v| v.as_str()));
+            let date = val
+                .get("date")
+                .and_then(|v| v.as_str())
+                .map(String::from)
+                .unwrap_or_else(|| Local::now().format("%Y-%m-%d").to_string());
+            let mut created = Vec::new();
+            {
+                let mut db = state.db.write().unwrap();
+                for chunk in text.split([',', '\n', ';']) {
+                    let s = chunk.trim();
+                    if s.is_empty() {
+                        continue;
+                    }
+                    let lower = s.to_lowercase();
+                    let mut amount: i64 = 0;
+                    let mut desc_parts = Vec::new();
+                    for tok in s.split_whitespace() {
+                        let tlow = tok.to_lowercase().replace("rp", "").replace('.', "").replace(',', "");
+                        let parsed = if let Some(num) = tlow.strip_suffix("rb").or_else(|| tlow.strip_suffix('k')) {
+                            num.parse::<i64>().ok().map(|v| v * 1_000)
+                        } else if let Some(num) = tlow.strip_suffix("jt") {
+                            num.parse::<f64>().ok().map(|v| (v * 1_000_000.0).round() as i64)
+                        } else {
+                            tlow.parse::<i64>().ok().filter(|v| *v >= 100)
+                        };
+                        if let Some(a) = parsed {
+                            amount = a;
+                        } else {
+                            desc_parts.push(tok);
+                        }
+                    }
+                    if amount > 0 {
+                        let tx_type = if lower.contains("gaji") || lower.contains("bonus") || lower.contains("terima") || lower.contains("masuk") {
+                            "income"
+                        } else {
+                            "expense"
+                        };
+                        let cat_id = if tx_type == "income" {
+                            "cat-salary"
+                        } else if lower.contains("kopi") || lower.contains("makan") || lower.contains("bakmi") || lower.contains("nasi") {
+                            "cat-food"
+                        } else if lower.contains("ojek") || lower.contains("gojek") || lower.contains("grab") || lower.contains("parkir") || lower.contains("bensin") {
+                            "cat-transport"
+                        } else if lower.contains("listrik") || lower.contains("internet") || lower.contains("pulsa") {
+                            "cat-bills"
+                        } else {
+                            "cat-shop"
+                        };
+                        let desc = if desc_parts.is_empty() {
+                            "Transaksi".to_string()
+                        } else {
+                            desc_parts.join(" ")
+                        };
+                        let tx = insert_transaction_inner(
+                            &mut db,
+                            CreateTxReq {
+                                tx_type: tx_type.into(),
+                                amount,
+                                date: Some(date.clone()),
+                                time: None,
+                                description: Some(desc),
+                                category_id: Some(cat_id.into()),
+                                wallet_id: wallet_id.clone(),
+                                to_wallet_id: None,
+                                admin_fee: None,
+                                notes: Some("Batch kalimat".into()),
+                                mode: Some(mode.clone()),
+                                is_prive: None,
+                            },
+                        );
+                        created.push(tx);
+                    }
+                }
+            }
+            state.save();
+            Ok(json!({ "count": created.len(), "items": created }))
         }
         "approve_tx" => {
             let id = val.get("id").and_then(|v| v.as_str()).unwrap_or("");
@@ -251,7 +415,44 @@ pub fn dispatch_action(state: &AppState, action: &str, payload: &str) -> Result<
                     if let Some(balance) = val.get("balance").and_then(|v| v.as_i64()) {
                         w.balance = balance;
                     }
+                    if let Some(color) = val.get("color").and_then(|v| v.as_str()) {
+                        w.color = color.to_string();
+                    }
+                    if let Some(excl) = val.get("exclude_from_balance").and_then(|v| v.as_bool()) {
+                        w.exclude_from_balance = excl;
+                    }
                 }
+            }
+            state.save();
+            Ok(json!({ "ok": true }))
+        }
+        "toggle_wallet_exclude" => {
+            let id = val.get("id").and_then(|v| v.as_str()).unwrap_or("");
+            {
+                let mut db = state.db.write().unwrap();
+                if let Some(w) = db.wallets.iter_mut().find(|w| w.id == id) {
+                    w.exclude_from_balance = !w.exclude_from_balance;
+                }
+            }
+            state.save();
+            Ok(json!({ "ok": true }))
+        }
+        "reorder_wallets" => {
+            let ids: Vec<String> = val
+                .get("ids")
+                .and_then(|v| v.as_array())
+                .map(|arr| arr.iter().filter_map(|x| x.as_str().map(String::from)).collect())
+                .unwrap_or_default();
+            {
+                let mut db = state.db.write().unwrap();
+                let mut reordered = Vec::with_capacity(db.wallets.len());
+                for id in &ids {
+                    if let Some(pos) = db.wallets.iter().position(|w| &w.id == id) {
+                        reordered.push(db.wallets.remove(pos));
+                    }
+                }
+                reordered.extend(db.wallets.drain(..));
+                db.wallets = reordered;
             }
             state.save();
             Ok(json!({ "ok": true }))
@@ -261,6 +462,15 @@ pub fn dispatch_action(state: &AppState, action: &str, payload: &str) -> Result<
             {
                 let mut db = state.db.write().unwrap();
                 db.wallets.retain(|w| w.id != id);
+            }
+            state.save();
+            Ok(json!({ "ok": true }))
+        }
+        "delete_category" => {
+            let id = val.get("id").and_then(|v| v.as_str()).unwrap_or("");
+            {
+                let mut db = state.db.write().unwrap();
+                db.categories.retain(|c| c.id != id);
             }
             state.save();
             Ok(json!({ "ok": true }))
@@ -379,6 +589,7 @@ pub fn dispatch_action(state: &AppState, action: &str, payload: &str) -> Result<
         }
         "create_debt" => {
             let amt = val.get("amount").and_then(|v| v.as_i64()).unwrap_or(0);
+            let adjust_wallet = val.get("adjust_wallet").and_then(|v| v.as_bool()).unwrap_or(false);
             let debt = Debt {
                 id: format!("d-{}", &Uuid::new_v4().to_string()[..8]),
                 debt_type: val.get("debt_type").and_then(|v| v.as_str()).unwrap_or("owed_by_me").to_string(),
@@ -397,6 +608,11 @@ pub fn dispatch_action(state: &AppState, action: &str, payload: &str) -> Result<
             };
             {
                 let mut db = state.db.write().unwrap();
+                if adjust_wallet {
+                    let wid = debt.wallet_id.clone().unwrap_or_else(|| "w-bca".into());
+                    let delta = if debt.debt_type == "owed_by_me" { amt } else { -amt };
+                    apply_wallet_delta(&mut db.wallets, &wid, delta);
+                }
                 db.debts.insert(0, debt.clone());
             }
             state.save();
@@ -728,6 +944,86 @@ pub fn dispatch_action(state: &AppState, action: &str, payload: &str) -> Result<
         "export_csv" => {
             let db = state.db.read().unwrap().clone();
             Ok(json!({ "csv": build_csv(&db) }))
+        }
+        "create_ticket" => {
+            let ticket = SupportTicket {
+                id: format!("tkt-{}", &Uuid::new_v4().to_string()[..8]),
+                subject: val.get("subject").and_then(|v| v.as_str()).unwrap_or("Pertanyaan").to_string(),
+                message: val.get("message").and_then(|v| v.as_str()).unwrap_or("").to_string(),
+                status: "Terkirim".into(),
+                created_at: Local::now().format("%Y-%m-%d %H:%M").to_string(),
+            };
+            {
+                let mut db = state.db.write().unwrap();
+                db.tickets.insert(0, ticket.clone());
+            }
+            state.save();
+            Ok(serde_json::to_value(ticket).unwrap())
+        }
+        "delete_goal" => {
+            let id = val.get("id").and_then(|v| v.as_str()).unwrap_or("");
+            {
+                let mut db = state.db.write().unwrap();
+                db.goals.retain(|g| g.id != id);
+            }
+            state.save();
+            Ok(json!({ "ok": true }))
+        }
+        "delete_debt" => {
+            let id = val.get("id").and_then(|v| v.as_str()).unwrap_or("");
+            {
+                let mut db = state.db.write().unwrap();
+                db.debts.retain(|d| d.id != id);
+            }
+            state.save();
+            Ok(json!({ "ok": true }))
+        }
+        "delete_recurring" => {
+            let id = val.get("id").and_then(|v| v.as_str()).unwrap_or("");
+            {
+                let mut db = state.db.write().unwrap();
+                db.recurrings.retain(|r| r.id != id);
+            }
+            state.save();
+            Ok(json!({ "ok": true }))
+        }
+        "update_couple" => {
+            {
+                let mut db = state.db.write().unwrap();
+                if let Some(name) = val.get("name").and_then(|v| v.as_str()) {
+                    if !name.trim().is_empty() {
+                        db.couple.name = name.trim().to_string();
+                    }
+                }
+            }
+            state.save();
+            Ok(json!({ "ok": true }))
+        }
+        "update_business" => {
+            {
+                let mut db = state.db.write().unwrap();
+                if let Some(name) = val.get("name").and_then(|v| v.as_str()) {
+                    if !name.trim().is_empty() {
+                        db.business.name = name.trim().to_string();
+                    }
+                }
+            }
+            state.save();
+            Ok(json!({ "ok": true }))
+        }
+        "add_business_member" => {
+            let m = BusinessMember {
+                id: format!("bm-{}", &Uuid::new_v4().to_string()[..8]),
+                name: val.get("name").and_then(|v| v.as_str()).unwrap_or("Anggota").to_string(),
+                email: val.get("email").and_then(|v| v.as_str()).unwrap_or("").to_string(),
+                role: val.get("role").and_then(|v| v.as_str()).unwrap_or("staff").to_string(),
+            };
+            {
+                let mut db = state.db.write().unwrap();
+                db.business.members.push(m.clone());
+            }
+            state.save();
+            Ok(serde_json::to_value(m).unwrap())
         }
         _ => Err(format!("Unknown action: {action}")),
     }

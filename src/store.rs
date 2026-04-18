@@ -73,6 +73,15 @@ pub fn default_seed() -> AppDatabase {
             pin_code: "123456".into(),
             savvy_enabled: true,
             balance_hidden: false,
+            display_mode: "dua_warna".into(),
+            accent_theme: "mint".into(),
+            ticker_enabled: true,
+            ticker_marquee: true,
+            navbar_glass: false,
+            show_no_spend_card: true,
+            show_balance_hint: true,
+            title_first: false,
+            emergency_multiplier: 3,
         },
         wallets: vec![
             Wallet {
@@ -743,7 +752,7 @@ pub fn default_seed() -> AppDatabase {
             SavvyMessage {
                 id: "sm-1".into(),
                 role: "assistant".into(),
-                content: "Halo! Aku Savvy AI di Moneyku. Tanyakan tentang arus kas, kategori paling boros, batas aman harian, atau unggah teks struk belanja.".into(),
+                content: "Halo! Aku Moku AI di Moneyku. Tanyakan tentang arus kas, kategori paling boros, batas aman harian, atau pindai teks struk belanja.".into(),
                 timestamp: day_offset(0),
             },
         ],
@@ -820,5 +829,6 @@ pub fn default_seed() -> AppDatabase {
             ym,
             content: "Fokus menjaga rasio tabungan di atas 50% dan mengurangi jajan kopi.".into(),
         }],
+        tickets: vec![],
     }
 }

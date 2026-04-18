@@ -272,6 +272,28 @@ pub struct MonthlyNote {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SupportTicket {
+    pub id: String,
+    pub subject: String,
+    pub message: String,
+    pub status: String,
+    pub created_at: String,
+}
+
+fn default_true() -> bool {
+    true
+}
+fn default_display_mode() -> String {
+    "dua_warna".into()
+}
+fn default_accent_theme() -> String {
+    "mint".into()
+}
+fn default_emergency_mult() -> u8 {
+    3
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct UserSettings {
     pub full_name: String,
     pub email: String,
@@ -286,6 +308,24 @@ pub struct UserSettings {
     pub pin_code: String,
     pub savvy_enabled: bool,
     pub balance_hidden: bool,
+    #[serde(default = "default_display_mode")]
+    pub display_mode: String, // "dua_warna" | "terang" | "gelap"
+    #[serde(default = "default_accent_theme")]
+    pub accent_theme: String, // "mint" | "ocean" | "amber" | "violet"
+    #[serde(default = "default_true")]
+    pub ticker_enabled: bool,
+    #[serde(default = "default_true")]
+    pub ticker_marquee: bool,
+    #[serde(default)]
+    pub navbar_glass: bool,
+    #[serde(default = "default_true")]
+    pub show_no_spend_card: bool,
+    #[serde(default = "default_true")]
+    pub show_balance_hint: bool,
+    #[serde(default)]
+    pub title_first: bool,
+    #[serde(default = "default_emergency_mult")]
+    pub emergency_multiplier: u8,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -309,4 +349,6 @@ pub struct AppDatabase {
     pub business: BusinessOrg,
     pub notifications: Vec<NotificationItem>,
     pub monthly_notes: Vec<MonthlyNote>,
+    #[serde(default)]
+    pub tickets: Vec<SupportTicket>,
 }
