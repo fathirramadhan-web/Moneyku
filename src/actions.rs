@@ -1028,3 +1028,42 @@ pub fn dispatch_action(state: &AppState, action: &str, payload: &str) -> Result<
         _ => Err(format!("Unknown action: {action}")),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_transaction_updates_wallet_balance() {
+        let mut db = default_seed();
+        let before = db.wallets.iter().find(|w| w.id == "w-cash").unwrap().balance;
+        insert_transaction_inner(
+            &mut db,
+            CreateTxReq {
+                tx_type: "expense".into(),
+                amount: 25_000,
+                date: Some("2026-04-11".into()),
+                time: Some("10:00".into()),
+                description: Some("Snack".into()),
+                category_id: Some("cat-food".into()),
+                wallet_id: "w-cash".into(),
+                to_wallet_id: None,
+                admin_fee: None,
+                notes: None,
+                mode: Some(WorkspaceMode::Personal),
+                is_prive: None,
+            },
+        );
+        let after = db.wallets.iter().find(|w| w.id == "w-cash").unwrap().balance;
+        assert_eq!(after, before - 25_000);
+    }
+
+    #[test]
+    fn test_health_report_computes_net_worth() {
+        let db = default_seed();
+        let ym = Local::now().format("%Y-%m").to_string();
+        let rep = compute_health_report(&db, &WorkspaceMode::Personal, &ym, 15);
+        assert!(rep.net_worth > 0);
+        assert!(rep.score >= 50);
+    }
+}

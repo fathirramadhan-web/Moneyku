@@ -1,18 +1,19 @@
 # Moneyku
 
-Aplikasi pencatat keuangan **Personal, Couple, dan Bisnis** yang dibangun dengan **Rust (`axum` + `tokio` + `serde`)** dan antarmuka **Glassmorphism** responsif (Desktop & Mobile PWA).
+Aplikasi pencatat keuangan **Personal, Couple, dan Bisnis** yang dibangun dengan **Flutter** + **Rust FFI (`moneyku_core`)** serta maskot orisinal **Moku**.
 
 ## Fitur Utama
-- **Multi-Mode Workspace**: `Personal`, `Couple` (ruang bersama pasangan & konfirmasi transaksi), dan `Business` (organisasi, tim & peran, persetujuan transaksi, serta prive pemilik).
-- **Beranda & Dompet**: Ringkasan saldo tercatat, batas belanja aman harian, kartu dompet (`Bank`, `E-Wallet`, `Tunai`, `Kartu Kredit`), sparkline saldo, serta transfer antar dompet.
-- **Transaksi & Catat Cepat (`N`)**: Pencatatan `Keluar` / `Masuk` / `Transfer`, kalkulator ekspresi aritmatika di Rust (`+ - * /`), dikte suara (Web Speech API), scanner teks struk (OCR parser), filter lengkap, dan ekspor CSV.
-- **Anggaran, Laporan & Kalender**: Alokasi 50/30/20, skor kesehatan finansial (`/100`), grafik arus kas 6 bulan, breakdown kategori, insight otomatis Rust, catatan evaluasi bulanan, dan kalender arus kas harian.
-- **Target, Hutang & Patungan**: Target tabungan dengan dana bebas & kunci dana, pencatatan hutang/piutang dengan pengingat WhatsApp & cicilan pembayaran, serta fitur split bill (Patungan).
-- **Rutin, Cicilan, Aset & Gamifikasi**: Pengelolaan langganan rutin, progres cicilan bulanan, portofolio investasi & aset tetap (Net Worth), Streak harian dengan level evolusi Savvy & No-Spend tracker, serta **Savvy AI Assistant**.
+- **Multi-Mode Workspace**: `Personal`, `Couple` (ruang bersama pasangan & konfirmasi transaksi), dan `Bisnis` (organisasi, tim & peran, persetujuan transaksi, serta prive pemilik).
+- **Beranda & Dompet**: Ringkasan saldo tercatat, modal rincian saldo & simulasi biaya transfer, kartu dompet (`Bank`, `E-Wallet`, `Tunai`, `Kartu Kredit`) dengan flip sparkline 30 hari, kelola urutan dompet, serta transfer antar dompet.
+- **Transaksi & Catat Cepat (`+`)**: Pencatatan `Keluar` / `Masuk` / `Transfer` dengan numpad kalkulator aritmetika di Rust (`+ - × ÷`), batch kalimat, scanner teks struk (OCR parser), filter lengkap, multi-pilih, dan ekspor CSV.
+- **Laporan 5 Subtab**: `Ringkasan`, `Kategori` (Donut + Atur Kategori), `Tren` 12 bulan, `Anggaran` (`Aman dibelanjakan per hari` & alokasi 50/30/20), dan `Kalender` (intensitas pengeluaran & tagihan jatuh tempo).
+- **Target, Hutang & Patungan**: Target tabungan dengan pengaturan dana darurat (3×/6×) & kunci dana, pencatatan hutang/piutang dengan sinkronisasi dompet & pengingat WhatsApp, serta wizard split bill 3 langkah (Patungan).
+- **Rutin, Cicilan, Aset & Gamifikasi Moku**: Pengelolaan langganan rutin, cicilan kartu kredit & simulator pinjaman bank, komposisi aset (Likuid, Investasi, Aset Tetap, Utang), Streak harian dengan evolusi maskot **Moku**, **Moku AI Assistant**, Profil 15 Lencana, dan Pengaturan tampilan (*Terang* / *Dua warna* / *Gelap*, tema aksen, PIN lock).
 
-## Menjalankan Secara Lokal
-```bash
+## Menjalankan & Build
+```powershell
 cargo test --offline
-cargo run
+powershell -ExecutionPolicy Bypass -File scripts/build_rust_ffi.ps1
+flutter test --no-pub
+flutter run
 ```
-Buka `http://127.0.0.1:3000` di browser.

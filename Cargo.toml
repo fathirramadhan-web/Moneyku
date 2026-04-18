@@ -2,21 +2,14 @@
 name = "moneyku"
 version = "2.0.0"
 edition = "2021"
-description = "Moneyku - Personal, Couple & Business Finance App in Rust + Flutter"
+description = "Moneyku - Personal, Couple & Business Finance App in Rust FFI + Flutter"
 
 [lib]
 name = "moneyku_core"
 crate-type = ["cdylib", "rlib"]
 
-[[bin]]
-name = "moneyku"
-path = "src/main.rs"
-
 [dependencies]
-axum = "0.7"
-tokio = { version = "1", features = ["full"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 chrono = { version = "0.4", features = ["serde"] }
 uuid = { version = "1", features = ["v4", "serde"] }
-tower-http = { version = "0.5", features = ["cors", "fs"] }
