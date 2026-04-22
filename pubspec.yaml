@@ -64,6 +64,10 @@ flutter:
     - assets/mascot/moku_master.png
     - assets/mascot/moku_ai.png
     - assets/mascot/moku_avatar.png
+    - assets/mascot/moku_egg.gif
+    - assets/mascot/moku_happy.gif
+    - assets/mascot/moku_master.gif
+    - assets/mascot/moku_ai.gif
 
   # To add assets to your application, add an assets section, like this:
   # assets:

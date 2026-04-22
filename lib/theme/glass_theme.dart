@@ -178,6 +178,7 @@ class MokuMascotImage extends StatelessWidget {
   final int level;
   final bool aiMode;
   final bool avatarOnly;
+  final bool useGif;
   final double size;
 
   const MokuMascotImage({
@@ -185,24 +186,27 @@ class MokuMascotImage extends StatelessWidget {
     this.level = 1,
     this.aiMode = false,
     this.avatarOnly = false,
+    this.useGif = false,
     this.size = 64,
   });
 
-  String get _assetPath {
-    if (aiMode) return 'assets/mascot/moku_ai.png';
+  String get assetPath {
     if (avatarOnly) return 'assets/mascot/moku_avatar.png';
-    if (level <= 2) return 'assets/mascot/moku_egg.png';
-    if (level <= 4) return 'assets/mascot/moku_happy.png';
-    return 'assets/mascot/moku_master.png';
+    final ext = useGif ? 'gif' : 'png';
+    if (aiMode) return 'assets/mascot/moku_ai.$ext';
+    if (level <= 3) return 'assets/mascot/moku_egg.$ext';
+    if (level <= 6) return 'assets/mascot/moku_happy.$ext';
+    return 'assets/mascot/moku_master.$ext';
   }
 
   @override
   Widget build(BuildContext context) {
     return Image.asset(
-      _assetPath,
+      assetPath,
       width: size,
       height: size,
       fit: BoxFit.contain,
+      gaplessPlayback: true,
       errorBuilder: (_, _, _) => Icon(Icons.pets_rounded, size: size * 0.7, color: GlassTokens.emerald),
     );
   }

@@ -742,10 +742,15 @@ pub fn default_seed() -> AppDatabase {
             xp: 1450,
             no_spend_dates,
             unlocked_badges: vec![
-                "first_tx".into(),
-                "week_warrior".into(),
-                "budget_keeper".into(),
-                "month_master".into(),
+                "first_step".into(),
+                "one_week".into(),
+                "two_weeks".into(),
+                "rapor_biru".into(),
+            ],
+            showcase: vec![
+                "first_step".into(),
+                "one_week".into(),
+                "two_weeks".into(),
             ],
         },
         savvy_messages: vec![

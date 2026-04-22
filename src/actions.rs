@@ -168,7 +168,11 @@ pub fn dispatch_action(state: &AppState, action: &str, payload: &str) -> Result<
             let req: CreateTxReq = serde_json::from_value(val).map_err(|e| e.to_string())?;
             let tx = {
                 let mut db = state.db.write().unwrap();
-                insert_transaction_inner(&mut db, req)
+                let created = insert_transaction_inner(&mut db, req);
+                if created.tx_type == "expense" {
+                    db.streak.no_spend_dates.retain(|d| d != &created.date);
+                }
+                created
             };
             state.save();
             Ok(serde_json::to_value(tx).unwrap())
@@ -824,14 +828,53 @@ pub fn dispatch_action(state: &AppState, action: &str, payload: &str) -> Result<
                 .and_then(|v| v.as_str())
                 .map(String::from)
                 .unwrap_or_else(|| Local::now().format("%Y-%m-%d").to_string());
+            let mut revoked_conflict: Option<(String, i64)> = None;
             {
                 let mut db = state.db.write().unwrap();
                 if let Some(pos) = db.streak.no_spend_dates.iter().position(|d| d == &date) {
                     db.streak.no_spend_dates.remove(pos);
+                } else if let Some(tx) = db
+                    .transactions
+                    .iter()
+                    .find(|t| t.date == date && t.tx_type == "expense")
+                {
+                    revoked_conflict = Some((tx.description.clone(), tx.amount));
                 } else {
                     db.streak.no_spend_dates.push(date);
                     db.streak.xp += 25;
                 }
+            }
+            if let Some((desc, amt)) = revoked_conflict {
+                return Err(format!(
+                    "Ada {} (Rp {}) di tanggal itu, jadi tidak bisa ditandai tanpa belanja.",
+                    desc, amt
+                ));
+            }
+            state.save();
+            Ok(json!({ "ok": true }))
+        }
+        "set_badge_showcase" => {
+            let ids: Vec<String> = val
+                .get("showcase")
+                .and_then(|v| v.as_array())
+                .map(|arr| {
+                    arr.iter()
+                        .filter_map(|x| x.as_str().map(String::from))
+                        .take(3)
+                        .collect()
+                })
+                .unwrap_or_default();
+            {
+                let mut db = state.db.write().unwrap();
+                db.streak.showcase = ids;
+            }
+            state.save();
+            Ok(json!({ "ok": true }))
+        }
+        "reset_streak" => {
+            {
+                let mut db = state.db.write().unwrap();
+                db.streak.current_streak = 0;
             }
             state.save();
             Ok(json!({ "ok": true }))

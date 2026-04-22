@@ -3,12 +3,14 @@ import 'package:material_ui/material_ui.dart';
 import '../bridge/rust_bridge.dart';
 import '../models/moneyku_models.dart';
 import '../theme/glass_theme.dart';
+import '../widgets/lencana_widgets.dart';
 
 class ProfilePage extends StatelessWidget {
   final MoneykuStateData data;
   final VoidCallback onBack;
   final ValueChanged<String> onNavigate;
   final VoidCallback onRefresh;
+  final ValueChanged<String>? onShareBadge;
 
   const ProfilePage({
     super.key,
@@ -16,25 +18,36 @@ class ProfilePage extends StatelessWidget {
     required this.onBack,
     required this.onNavigate,
     required this.onRefresh,
+    this.onShareBadge,
   });
 
-  static const _badgeDefs = [
-    ('1', 'Hari Pertama', 'first_tx'),
-    ('7', 'Seminggu', 'week_warrior'),
-    ('14', 'Dua Minggu', 'two_weeks'),
-    ('30', 'Sebulan Penuh', 'month_master'),
-    ('90', 'Kuartal Kuat', 'quarter_pro'),
-    ('180', 'Setengah Tahun', 'half_year'),
-    ('365', 'Setahun Penuh', 'year_legend'),
-    ('RE', 'Bebas Belanja', 'no_spend_hero'),
-    ('00', 'Budget Keeper', 'budget_keeper'),
-    ('05', 'Level 5 Moku', 'moku_lv5'),
-    ('A', 'Skor Sehat A', 'health_a'),
-    ('+10', '10+ Transaksi', 'tx_10'),
-    ('3x', 'Dana Darurat 3x', 'ef_3x'),
-    ('100%', 'Target Tercapai', 'goal_100'),
-    ('12', '12 Bulan Aktif', 'active_12'),
-  ];
+  void _confirmResetStreak(BuildContext context, MoneykuPalette palette) {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: palette.sheetBg,
+        title: Text('Reset Streak', style: TextStyle(color: palette.sheetFg, fontWeight: FontWeight.w800)),
+        content: Text(
+          'Streak saat ini akan kembali ke 0 hari. Lencana yang sudah terbuka tetap tersimpan.',
+          style: TextStyle(color: palette.sheetMute),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text('Batal', style: TextStyle(color: palette.sheetMute)),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.of(ctx).pop();
+              RustBridge.instance.call('reset_streak', {});
+              onRefresh();
+            },
+            child: Text('Reset', style: TextStyle(color: palette.negColor, fontWeight: FontWeight.w700)),
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -44,7 +57,7 @@ class ProfilePage extends StatelessWidget {
     final initial = name.trim().isNotEmpty ? name.trim()[0].toUpperCase() : 'M';
     final streak = (data.streak['current_streak'] as num?)?.toInt() ?? 0;
     final longest = (data.streak['longest_streak'] as num?)?.toInt() ?? 0;
-    final unlocked = List<String>.from(data.streak['unlocked_badges'] as List? ?? []);
+    final shields = (data.streak['shields_available'] as num?)?.toInt() ?? 0;
     final rep = data.report;
 
     return MoneykuHeroBackdrop(
@@ -168,52 +181,56 @@ class ProfilePage extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Row(
-                    children: [
-                      Text('Lencana', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: palette.sheetFg)),
-                      const SizedBox(width: 8),
-                      Text('${unlocked.length}/${_badgeDefs.length}',
-                          style: TextStyle(fontSize: 14, color: palette.sheetMute, fontWeight: FontWeight.w600)),
-                    ],
+                  LencanaRackSection(
+                    data: data,
+                    palette: palette,
+                    onRefresh: onRefresh,
+                    onShareBadge: (badgeId) {
+                      if (onShareBadge != null) {
+                        onShareBadge!(badgeId);
+                      } else {
+                        onNavigate('/streak');
+                      }
+                    },
                   ),
-                  const SizedBox(height: 14),
-                  GridView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 5,
-                      mainAxisSpacing: 10,
-                      crossAxisSpacing: 10,
-                      childAspectRatio: 0.88,
+                  const SizedBox(height: 16),
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: palette.sheetCard,
+                      borderRadius: BorderRadius.circular(18),
                     ),
-                    itemCount: _badgeDefs.length,
-                    itemBuilder: (_, i) {
-                      final b = _badgeDefs[i];
-                      final isOpen = unlocked.contains(b.$3) || i < unlocked.length;
-                      return Tooltip(
-                        message: b.$2,
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: isOpen ? const Color(0xFF0A1715) : palette.sheetCard,
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(
-                              color: isOpen ? palette.accent : palette.sheetLine,
-                              width: isOpen ? 2 : 1,
-                            ),
-                          ),
-                          child: Center(
-                            child: Text(
-                              b.$1,
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w900,
-                                color: isOpen ? palette.accent : palette.sheetMute,
+                    child: Row(
+                      children: [
+                        Icon(Icons.shield_rounded, color: palette.sheetFg, size: 22),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Perisai Streak',
+                                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: palette.sheetFg),
                               ),
-                            ),
+                              Text(
+                                '$shields perisai tersedia bulan ini',
+                                style: TextStyle(fontSize: 12.5, color: palette.sheetMute),
+                              ),
+                            ],
                           ),
                         ),
-                      );
-                    },
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Center(
+                    child: TextButton(
+                      onPressed: () => _confirmResetStreak(context, palette),
+                      child: Text(
+                        'Reset Streak',
+                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: palette.negColor),
+                      ),
+                    ),
                   ),
                 ],
               ),

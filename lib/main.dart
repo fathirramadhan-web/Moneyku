@@ -41,6 +41,7 @@ class _MoneykuAppState extends State<MoneykuApp> {
   String _txFilter = 'all';
   String _search = '';
   bool _locked = false;
+  String? _shareBadgeId;
 
   @override
   void initState() {
@@ -253,6 +254,13 @@ class _MoneykuAppState extends State<MoneykuApp> {
           data: d,
           onBack: () => _navigate('/dashboard'),
           onRefresh: _refresh,
+          onOpenCatatForDate: (date) => _openCatat(ctx, date: date),
+          initialShareBadgeId: _shareBadgeId,
+          onClearShareBadge: () {
+            if (_shareBadgeId != null) {
+              setState(() => _shareBadgeId = null);
+            }
+          },
         );
       case '/savvy':
         return SavvyPage(
@@ -266,6 +274,12 @@ class _MoneykuAppState extends State<MoneykuApp> {
           onBack: () => _navigate('/dashboard'),
           onNavigate: _navigate,
           onRefresh: _refresh,
+          onShareBadge: (badgeId) {
+            setState(() {
+              _shareBadgeId = badgeId;
+              _route = '/streak';
+            });
+          },
         );
       case '/billing':
         return BillingPage(data: d, onBack: () => _navigate('/dashboard'));

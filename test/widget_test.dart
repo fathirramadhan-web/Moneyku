@@ -1,5 +1,7 @@
 ﻿import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:moneyku/models/moneyku_models.dart';
+import 'package:moneyku/pages/streak_page.dart';
 import 'package:moneyku/theme/glass_theme.dart';
 import 'package:moneyku/widgets/glass_charts.dart';
 
@@ -70,5 +72,154 @@ void main() {
     await tester.tap(find.text('Masuk'));
     await tester.pump();
     expect(selected, 'income');
+  });
+
+  test('MokuMascotImage resolves .gif assets when useGif is true', () {
+    expect(const MokuMascotImage(level: 1, useGif: true).assetPath, 'assets/mascot/moku_egg.gif');
+    expect(const MokuMascotImage(level: 4, useGif: true).assetPath, 'assets/mascot/moku_happy.gif');
+    expect(const MokuMascotImage(level: 7, useGif: true).assetPath, 'assets/mascot/moku_master.gif');
+    expect(const MokuMascotImage(aiMode: true, useGif: true).assetPath, 'assets/mascot/moku_ai.gif');
+    expect(const MokuMascotImage(level: 1, useGif: false).assetPath, 'assets/mascot/moku_egg.png');
+  });
+
+  testWidgets('StreakPage renders base-matched sections and animated GIF mascot', (tester) async {
+    final now = DateTime.now();
+    final ym = '${now.year}-${now.month.toString().padLeft(2, '0')}';
+    final sampleData = MoneykuStateData(
+      rawDb: const {},
+      settings: const {'display_mode': 'dua_warna', 'accent_theme': 'mint'},
+      wallets: const [],
+      categories: const [],
+      transactions: [
+        TransactionItem(
+          id: 't1',
+          txType: 'income',
+          amount: 10000000,
+          date: '$ym-01',
+          time: '09:00',
+          description: 'Gaji',
+          categoryId: null,
+          walletId: 'w1',
+          toWalletId: null,
+          adminFee: 0,
+          notes: '',
+          mode: 'personal',
+          approvalStatus: 'approved',
+          submittedBy: '',
+          isPrive: false,
+        ),
+        TransactionItem(
+          id: 't2',
+          txType: 'expense',
+          amount: 50000,
+          date: '$ym-02',
+          time: '12:00',
+          description: 'Makan',
+          categoryId: null,
+          walletId: 'w1',
+          toWalletId: null,
+          adminFee: 0,
+          notes: '',
+          mode: 'personal',
+          approvalStatus: 'approved',
+          submittedBy: '',
+          isPrive: false,
+        ),
+        TransactionItem(
+          id: 't3',
+          txType: 'expense',
+          amount: 35000,
+          date: '$ym-03',
+          time: '18:00',
+          description: 'Kopi',
+          categoryId: null,
+          walletId: 'w1',
+          toWalletId: null,
+          adminFee: 0,
+          notes: '',
+          mode: 'personal',
+          approvalStatus: 'approved',
+          submittedBy: '',
+          isPrive: false,
+        ),
+      ],
+      budgets: const [],
+      goals: const [],
+      debts: const [],
+      splits: const [],
+      recurrings: const [],
+      installments: const [],
+      fixedAssets: const [],
+      investments: const [],
+      streak: {
+        'current_streak': 15,
+        'shields_available': 2,
+        'no_spend_dates': ['$ym-01'],
+        'unlocked_badges': ['first_step'],
+        'showcase': ['first_step'],
+      },
+      savvyMessages: const [],
+      savvyMemories: const [],
+      couple: const {},
+      business: const {},
+      notifications: const [],
+      monthlyNotes: const [],
+      tickets: const [],
+      report: HealthReportModel(
+        score: 78,
+        grade: 'B',
+        savingsRatePct: 24,
+        monthlyIncome: 10000000,
+        monthlyExpense: 3000000,
+        netCashflow: 7000000,
+        totalBudget: 4000000,
+        dailySafeSpend: 100000,
+        remainingDays: 10,
+        emergencyFundTarget: 18000000,
+        emergencyFundCovered: 12000000,
+        netWorth: 25000000,
+        liquidAssets: 12000000,
+        investmentAssets: 13000000,
+        fixedAssetsValue: 0,
+        liabilities: 0,
+        savvyLevel: 4,
+        savvyStage: 'Toddler',
+        insights: const [],
+      ),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: StreakPage(
+          data: sampleData,
+          onBack: () {},
+          onRefresh: () {},
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.text('Moku'), findsOneWidget);
+    expect(find.text('HARI STREAK'), findsOneWidget);
+    expect(find.text('Telur'), findsOneWidget);
+    expect(find.text('Bayi'), findsOneWidget);
+    expect(find.text('Ksatria'), findsOneWidget);
+    expect(find.text('Raja'), findsOneWidget);
+    expect(find.text('Hari tanpa belanja'), findsOneWidget);
+    expect(find.text('Perisai menjaga streak'), findsOneWidget);
+    expect(find.text('Bagikan rapor'), findsOneWidget);
+
+    final heroMascot = tester.widgetList<MokuMascotImage>(find.byType(MokuMascotImage)).firstWhere((w) => w.useGif);
+    expect(heroMascot.assetPath, endsWith('.gif'));
+
+    await tester.tap(find.byIcon(Icons.ios_share_rounded));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('Story'), findsOneWidget);
+    expect(find.text('Feed'), findsOneWidget);
+    expect(find.text('Tampilkan health'), findsOneWidget);
+    expect(find.text('Tulis sendiri'), findsOneWidget);
+    expect(find.text('Simpan gambar'), findsOneWidget);
   });
 }

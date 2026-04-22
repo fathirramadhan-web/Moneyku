@@ -204,6 +204,8 @@ pub struct StreakState {
     pub xp: u32,
     pub no_spend_dates: Vec<String>,
     pub unlocked_badges: Vec<String>,
+    #[serde(default)]
+    pub showcase: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
