@@ -5,8 +5,8 @@
 <h1 align="center">Moneyku</h1>
 
 <p align="center">
-  Aplikasi pencatat keuangan offline-first lintas platform untuk mode <strong>Personal, Couple, dan Bisnis</strong>.<br />
-  Dibangun sepenuhnya dengan <strong>Flutter</strong> + <strong>Rust FFI (<code>moneyku_core</code>)</strong> serta ditemani maskot orisinal <strong>Moku</strong>.
+  An offline-first, cross-platform personal, couple, and business finance tracker.<br />
+  Built purely with <strong>Flutter</strong> + <strong>Rust FFI (<code>moneyku_core</code>)</strong> featuring the original mascot <strong>Moku</strong>.
 </p>
 
 <p align="center">
@@ -18,33 +18,33 @@
 
 ---
 
-## Ringkasan Proyek
+## Project Overview
 
-**Moneyku** adalah aplikasi manajemen keuangan pribadi hingga bisnis skala kecil yang mengedepankan privasi penuh dan performa cepat. Seluruh logika bisnis—mulai dari perhitungan arus kas, metrik kesehatan finansial, konversi ekspresi kalkulator, penguraian struk teks OCR, hingga manajemen state Streak & No-Spend—dieksekusi secara lokal di dalam pustaka native **Rust (`moneyku_core`)** tanpa ketergantungan server eksternal.
+**Moneyku** is a privacy-focused finance manager spanning personal budgeting, shared couple expenses, and small-business bookkeeping. All core business logic—including cashflow aggregation, financial health scoring, calculator arithmetic evaluation, OCR text receipt parsing, and Streak / No-Spend state transitions—runs locally inside the native **Rust (`moneyku_core`)** library with zero external server dependency.
 
-Dari sisi antarmuka, Moneyku memodifikasi tata letak dual-tone dengan palet **Midnight Obsidian (`#071311`)** pada hero atas yang bertransisi ke **Elevated Sheet (`#FFFFFF`)** dan aksen **Emerald (`#00E599`)** yang dapat diganti tema (*Mint*, *Ocean*, *Amber*, *Violet*) serta mode tampilan (*Dua Warna*, *Terang*, *Gelap*).
-
----
-
-## Screenshot Halaman
-
-| Beranda | Dompet & Kartu Flip | Catat Numpad |
-| :---: | :---: | :---: |
-| <img src="screenshots/01_beranda.png" width="220" alt="Beranda" /> | <img src="screenshots/02_dompet.png" width="220" alt="Dompet" /> | <img src="screenshots/03_catat_numpad.png" width="220" alt="Catat Transaksi" /> |
-
-| Laporan Keuangan | Streak & Maskot GIF Moku | Hari Tanpa Belanja |
-| :---: | :---: | :---: |
-| <img src="screenshots/04_laporan.png" width="220" alt="Laporan" /> | <img src="screenshots/05_streak_moku.png" width="220" alt="Streak Moku" /> | <img src="screenshots/06_no_spend.png" width="220" alt="Hari Tanpa Belanja" /> |
-
-| Rak Lencana & Etalase | Bagikan Rapor / Streak | Moku AI Assistant |
-| :---: | :---: | :---: |
-| <img src="screenshots/07_lencana.png" width="220" alt="Lencana" /> | <img src="screenshots/08_bagikan_rapor.png" width="220" alt="Bagikan Rapor" /> | <img src="screenshots/09_moku_ai.png" width="220" alt="Moku AI" /> |
+On the UI side, Moneyku adopts a modified dual-tone layout pairing a **Midnight Obsidian (`#071311`)** top hero backdrop with a clean **Elevated Sheet (`#FFFFFF`)** and **Emerald (`#00E599`)** accents, supporting configurable color themes (*Mint*, *Ocean*, *Amber*, *Violet*) and display modes (*Dual-Tone / Dua Warna*, *Light / Terang*, *Dark / Gelap*).
 
 ---
 
-## Arsitektur Sistem
+## Screen Gallery
 
-Moneyku menerapkan arsitektur dua lapis (**Flutter Presentation Layer** + **Rust Core Engine**) yang berkomunikasi secara sinkron melalui `dart:ffi`.
+| Home Dashboard | Wallets & Card Flip | Quick Record Numpad |
+| :---: | :---: | :---: |
+| <img src="screenshots/01_beranda.png" width="220" alt="Home Dashboard" /> | <img src="screenshots/02_dompet.png" width="220" alt="Wallets" /> | <img src="screenshots/03_catat_numpad.png" width="220" alt="Quick Record Numpad" /> |
+
+| Financial Reports | Moku Streak & GIF Mascot | No-Spend Calendar |
+| :---: | :---: | :---: |
+| <img src="screenshots/04_laporan.png" width="220" alt="Financial Reports" /> | <img src="screenshots/05_streak_moku.png" width="220" alt="Streak Moku" /> | <img src="screenshots/06_no_spend.png" width="220" alt="No-Spend Calendar" /> |
+
+| Badges Rack & Showcase | Share Report / Streak Card | Moku AI Assistant |
+| :---: | :---: | :---: |
+| <img src="screenshots/07_lencana.png" width="220" alt="Badges Rack" /> | <img src="screenshots/08_bagikan_rapor.png" width="220" alt="Share Report Poster" /> | <img src="screenshots/09_moku_ai.png" width="220" alt="Moku AI" /> |
+
+---
+
+## System Architecture
+
+Moneyku follows a clean two-layer architecture (**Flutter Presentation Layer** + **Rust Core Engine**) communicating synchronously over `dart:ffi`.
 
 ```mermaid
 flowchart LR
@@ -55,134 +55,134 @@ flowchart LR
     ENGINE["Finance & Streak Engine<br/>src/finance.rs · src/models.rs"]
     STORE["JSON Store (RwLock)<br/>data/moneyku.json"]
 
-    UI -- "Aksi & Payload JSON" --> BRIDGE
+    UI -- "Action & JSON Payload" --> BRIDGE
     BRIDGE --> FFI
     FFI --> DISPATCH
     DISPATCH <--> ENGINE
     DISPATCH <--> STORE
-    FFI -- "Response JSON (db + report)" --> BRIDGE
+    FFI -- "JSON Response (db + report)" --> BRIDGE
     BRIDGE --> UI
 ```
 
-### Pembagian Lapisan
+### Layer Breakdown
 
 1. **Presentation & State Coordinator (`lib/`)**
-   - `AppShell` dan `MoneykuHome` ([`lib/main.dart`](lib/main.dart)) mengelola navigasi 14 halaman, filter mode workspace (`personal` / `couple` / `business`), siklus bulan aktif (`ym`), dan kunci PIN.
-   - `MoneykuPalette` ([`lib/theme/glass_theme.dart`](lib/theme/glass_theme.dart)) menyediakan sistem tema adaptif (*Dua Warna*, *Terang*, *Gelap*) beserta 4 tema aksen warna dan widget maskot `MokuMascotImage` (mendukung `.png` dan `.gif`).
-   - `RustBridge` ([`lib/bridge/rust_bridge.dart`](lib/bridge/rust_bridge.dart)) memuat `libmoneyku_core.so` (Android) atau `moneyku_core.dll` (Windows) dan memanggil `moneyku_init`, `moneyku_call`, lalu membebaskan pointer C-string lewat `moneyku_free_string`.
+   - `AppShell` and `MoneykuHome` ([`lib/main.dart`](lib/main.dart)) orchestrate navigation across 14 feature pages, active workspace mode (`personal` / `couple` / `business`), active billing month (`ym`), and optional PIN lock.
+   - `MoneykuPalette` ([`lib/theme/glass_theme.dart`](lib/theme/glass_theme.dart)) powers adaptive dual-tone, light, and dark themes across 4 accent palettes alongside `MokuMascotImage` (supporting both `.png` and animated `.gif` rendering).
+   - `RustBridge` ([`lib/bridge/rust_bridge.dart`](lib/bridge/rust_bridge.dart)) loads `libmoneyku_core.so` (Android) or `moneyku_core.dll` (Windows), calls `moneyku_init` and `moneyku_call`, and releases allocated C strings via `moneyku_free_string`.
 2. **Core Engine & Persistence (`src/`)**
-   - [`src/ffi.rs`](src/ffi.rs): Mengekspor antarmuka C ABI (`moneyku_init`, `moneyku_call`, `moneyku_free_string`) dengan `OnceLock<AppState>` yang thread-safe.
-   - [`src/actions.rs`](src/actions.rs): Menangani seluruh dispatch aksi (`get_state`, `create_tx`, `batch_create_tx`, `eval_math`, `toggle_no_spend`, `use_shield`, `set_badge_showcase`, `reset_streak`, `savvy_chat`, `savvy_ocr`, manajemen dompet/target/hutang/aset/patungan/bisnis/couple).
-   - [`src/finance.rs`](src/finance.rs): Kalkulasi metrik `HealthReport` (skor kesehatan, grade `A–D`, tingkat tabungan, batas aman belanja harian, dana darurat, net worth), evaluator ekspresi matematika aman, parser struk belanja, dan balasan lokal **Moku AI**.
-   - [`src/store.rs`](src/store.rs) & [`src/models.rs`](src/models.rs): Skema data terstruktur dan penyimpanan atomik ke berkas JSON lokal (`moneyku.json`) lengkap dengan seed awal untuk demonstrasi.
+   - [`src/ffi.rs`](src/ffi.rs): Exposes thread-safe C ABI entrypoints (`moneyku_init`, `moneyku_call`, `moneyku_free_string`) backed by `OnceLock<AppState>`.
+   - [`src/actions.rs`](src/actions.rs): Handles unified JSON action dispatch (`get_state`, `create_tx`, `batch_create_tx`, `eval_math`, `toggle_no_spend`, `use_shield`, `set_badge_showcase`, `reset_streak`, `savvy_chat`, `savvy_ocr`, plus wallet, goal, debt, asset, split-bill, couple, and business mutations).
+   - [`src/finance.rs`](src/finance.rs): Computes `HealthReport` metrics (score, `A–D` grade, savings rate, daily safe spend, emergency fund coverage, net worth), safe arithmetic expression evaluation, receipt text parsing, and offline **Moku AI** replies.
+   - [`src/store.rs`](src/store.rs) & [`src/models.rs`](src/models.rs): Defines serde domain models and atomic local JSON persistence (`moneyku.json`) with seeded sample data.
 
 ---
 
-## Alur Aplikasi Utama
+## Core Application Flows
 
-### 1. Alur Pencatatan Transaksi (`Catat` `+` & Multi-Workspace)
-1. Pengguna menekan tombol `+` pada dock navigasi untuk membuka `CatatSheet` (`Keluar`, `Masuk`, `Transfer`).
-2. Nominal dapat dihitung langsung dari numpad kalkulator bawaan (`eval_math` di Rust mendukung `+`, `-`, `×`, `÷`), input batch kalimat multi-baris, atau pemindaian teks struk (`savvy_ocr`).
-3. Saat `create_tx` dipanggil:
-   - Rust memperbarui saldo dompet sumber/tujuan secara atomik.
-   - Jika transaksi bertipe `expense` pada tanggal tertentu, tanggal tersebut **otomatis dihapus** dari daftar `no_spend_dates` untuk menjaga keakuratan riwayat Hari Tanpa Belanja.
-   - File `moneyku.json` disimpan, lalu Flutter memuat ulang `get_state` secara instan.
+### 1. Transaction Recording (`+` Sheet & Multi-Workspace Sync)
+1. Tapping `+` in the floating dock opens `CatatSheet` with `Expense`, `Income`, and `Transfer` modes.
+2. Amounts can be calculated directly in the built-in arithmetic numpad (`eval_math` in Rust supporting `+`, `-`, `×`, `÷`), entered via multi-line sentence batching, or extracted from receipt text (`savvy_ocr`).
+3. On `create_tx`:
+   - Rust updates source/destination wallet balances atomically.
+   - If the recorded transaction is an `expense` on a date previously marked No-Spend, that date is **automatically removed** from `no_spend_dates` to keep records honest.
+   - State persists immediately to `moneyku.json`, and Flutter refreshes `get_state`.
 
-### 2. Alur Streak, Rapor Kesehatan, Hari Tanpa Belanja & Lencana
-1. **Evolusi Maskot Moku (10 Level / 4 Tahap)**:
-   - Setiap catatan harian meningkatkan streak dan menaikkan tahap evolusi Moku dari **Telur** (`Lv1–3`), **Bayi** (`Lv4–6`), **Ksatria** (`Lv7–9`), hingga **Raja** (`Lv10`) dengan karakter animasi `.gif` hidup dan dialog sesuai kondisi kesehatan finansial (`Segar`, `Biasa`, `Lemes`, `Sakit`).
-2. **Rapor Kesehatan Bulanan**:
-   - Skor dievaluasi dari 5 komponen berbobot: **Tabungan (30%)**, **Target (25%)**, **Anggaran (20%)**, **Utang (15%)**, dan **Dana Darurat (10%)** dengan standar **KKM 65** (nilai di bawah 65 ditandai merah) disertai **Catatan wali kelas** pada aspek yang paling perlu dirawat.
-3. **Hari Tanpa Belanja (`NoSpend`) & Perisai Streak**:
-   - Kalender bulanan membedakan status **Tanpa belanja** (final), **Sementara** (hari ini hingga pukul 24.00), **Ada catatan**, dan **Bolos**.
-   - Mengetuk tanggal hari ini/kemarin menampilkan modal konfirmasi kelayakan (memastikan tidak ada pengeluaran tercatat pada hari tersebut) dengan opsi langsung mencatat transaksi bila lupa.
-   - Jika terlewat sehari, pengguna dapat memakai **Perisai menjaga streak** (`use_shield`).
-4. **15 Lencana Oktagon & Etalase Profil**:
-   - Koleksi 15 lencana dibagi ke 3 rak (**Konsistensi**, **Spesial**, **Rapor**) dengan tingkatan koin perunggu, perak, dan emas.
-   - Lencana yang terbuka dapat dipasang maksimal 3 slot pada **Etalase Profil** (`set_badge_showcase`) atau dipamerkan melalui modal **Bagikan**.
-5. **Bagikan Rapor / Streak / Lencana**:
-   - Menghasilkan pratinjau poster **Story (9:16)** atau **Feed (1:1)** lengkap dengan variasi tema *Gelap* / *Mint*, toggle visibilitas skor kesehatan, pilihan kalimat preset/kustom, QR code, serta ekspor PNG & salin ringkasan teks.
+### 2. Streak, Monthly Health Report, No-Spend Calendar & Badges
+1. **Moku Mascot Evolution (10 Levels / 4 Stages)**:
+   - Daily activity grows the streak and evolves Moku from **Egg** (`Lv1–3`), **Baby** (`Lv4–6`), **Knight** (`Lv7–9`), to **King** (`Lv10`) using animated `.gif` sprites and contextual speech bubbles reflecting current financial health (*Fresh*, *Okay*, *Tired*, *Sick*).
+2. **Monthly Health Report**:
+   - Evaluates 5 weighted pillars: **Savings (30%)**, **Goals (25%)**, **Budget (20%)**, **Debt (15%)**, and **Emergency Fund (10%)** against a passing threshold (**KKM 65**, highlighting scores below 65 in red) along with tailored **Homeroom Teacher Notes** highlighting the weakest pillar.
+3. **No-Spend Days & Streak Shields**:
+   - The monthly calendar distinguishes **No-Spend** (confirmed), **Provisional** (today until midnight), **Recorded**, and **Missed** days.
+   - Tapping today or yesterday opens an eligibility checklist modal (verifying zero recorded expenses and empty pending queues) with a shortcut to record an expense directly if needed.
+   - Users can consume a **Streak Shield** (`use_shield`) to protect their streak on missed days.
+4. **15 Octagonal Badges & Profile Showcase**:
+   - Features 15 pixel-art octagonal coin badges across 3 racks (**Consistency**, **Special**, **Report**) in bronze, silver, and gold tiers.
+   - Unlocked badges can be pinned to a 3-slot **Profile Showcase** (`set_badge_showcase`) or shared directly.
+5. **Share Card Generator (`Story 9:16` / `Feed 1:1`)**:
+   - Renders a live pixel-styled poster card supporting **Streak**, **Report**, and **Badge** modes, *Dark* / *Mint* themes, a health-score visibility toggle, preset or custom captions, QR watermark, PNG image export, and clipboard copy.
 
-### 3. Alur Workspace Couple & Bisnis
-- Melalui modal **Jelajah**, pengguna dapat berpindah mode tanpa berpindah akun:
-  - **Mode Couple**: Mencatat pengeluaran bersama dan meninjau transaksi pasangan (`CoupleReviewPage`, `CoupleTeamPage`).
-  - **Mode Bisnis**: Mengelola arus kas organisasi, tim & peran, alur persetujuan transaksi (`BusinessApprovalsPage`), serta pemisahan catatan **Prive** pemilik (`BusinessPrivePage`).
+### 3. Couple & Business Workspaces
+- Through the **Explore (`Jelajah`)** sheet, users can switch workspaces without changing accounts:
+  - **Couple Mode**: Shared partner ledger, approvals, and team members (`CoupleReviewPage`, `CoupleTeamPage`).
+  - **Business Mode**: Organization cashflow, team roles, expense approval queues (`BusinessApprovalsPage`), and owner private withdrawals tracking (`BusinessPrivePage`).
 
 ---
 
-## Maskot Moku
+## Moku Mascot Assets
 
-| Tahap / Fungsi | Aset Statis (`.png`) | Aset Animasi (`.gif`) |
+| Stage / Role | Static Asset (`.png`) | Animated Asset (`.gif`) |
 | :--- | :--- | :--- |
-| **Telur (Lv 1–3)** | `assets/mascot/moku_egg.png` | `assets/mascot/moku_egg.gif` |
-| **Bayi / Aktif (Lv 4–6)** | `assets/mascot/moku_happy.png` | `assets/mascot/moku_happy.gif` |
-| **Ksatria & Raja (Lv 7–10)** | `assets/mascot/moku_master.png` | `assets/mascot/moku_master.gif` |
+| **Egg (Lv 1–3)** | `assets/mascot/moku_egg.png` | `assets/mascot/moku_egg.gif` |
+| **Baby / Active (Lv 4–6)** | `assets/mascot/moku_happy.png` | `assets/mascot/moku_happy.gif` |
+| **Knight & King (Lv 7–10)** | `assets/mascot/moku_master.png` | `assets/mascot/moku_master.gif` |
 | **Moku AI Assistant** | `assets/mascot/moku_ai.png` | `assets/mascot/moku_ai.gif` |
-| **Avatar Header & Pill** | `assets/mascot/moku_avatar.png` | — |
+| **Header & Pill Avatar** | `assets/mascot/moku_avatar.png` | — |
 
 ---
 
-## Fitur Utama
+## Key Features
 
-- **Multi-Mode Workspace**: `Personal`, `Couple` (ruang bersama pasangan & persetujuan transaksi), dan `Bisnis` (organisasi, tim & peran, approval transaksi, serta prive pemilik).
-- **Beranda & Dompet**: Ringkasan saldo tercatat, modal rincian saldo & simulasi biaya admin transfer, kartu dompet (`Bank`, `E-Wallet`, `Tunai`, `Kartu Kredit`) dengan flip sparkline 30 hari, kelola urutan dompet, dan transfer antar dompet.
-- **Transaksi & Catat Cepat (`+`)**: `Keluar` / `Masuk` / `Transfer` dengan kalkulator Rust, batch kalimat, parser teks struk, filter pencarian lengkap, pilih banyak (batch delete), dan ekspor CSV.
-- **Laporan 5 Subtab**: `Ringkasan`, `Kategori` (Donut Chart + Atur Kategori), `Tren` 12 bulan, `Anggaran` (*Aman dibelanjakan per hari* & rasio 50/30/20), dan `Kalender`.
-- **Target, Hutang & Patungan**: Target tabungan dengan kalkulator dana darurat (3×/6×) & kunci dana, pencatatan hutang/piutang dengan sinkronisasi dompet & pengingat WhatsApp, serta wizard split bill **Patungan** 3 langkah.
-- **Rutin, Cicilan & Aset**: Jadwal transaksi berulang, pelacak cicilan kredit & simulator pinjaman, serta rekap kekayaan bersih (Likuid, Investasi, Aset Tetap, Liabilitas).
-- **Gamifikasi & Moku AI**: Halaman Streak & Evolusi Moku (`.gif`), Hari Tanpa Belanja, Rapor 5 komponen, 15 Lencana Oktagon + Etalase, Bagikan Kartu Poster PNG, serta chat keuangan & memori lokal **Moku AI**.
+- **Multi-Mode Workspace**: `Personal`, `Couple` (shared spaces & transaction confirmations), and `Business` (organization team, approval workflow, and owner prive ledger).
+- **Home & Wallets**: Total recorded balance summary, balance breakdown modal, transfer fee simulator, multi-kind wallet cards (`Bank`, `E-Wallet`, `Cash`, `Credit Card`) with 30-day sparkline flip, wallet drag-reordering, and transfers.
+- **Transactions & Quick Record (`+`)**: `Expense` / `Income` / `Transfer` recording with Rust arithmetic keypad, sentence batch entry, receipt text parser, multi-criteria filtering, batch delete, and CSV export.
+- **5-Tab Financial Reports**: `Summary`, `Categories` (Donut chart + Category manager), 12-month `Trends`, `Budgets` (*Daily Safe Spend* & 50/30/20 allocation), and `Calendar`.
+- **Goals, Debts & Split Bills (`Patungan`)**: Savings goals with emergency fund multiplier (3×/6×) & fund locking, debt/receivable tracking with wallet sync & WhatsApp reminders, and a 3-step split-bill wizard.
+- **Recurring, Installments & Net Worth**: Scheduled recurring transactions, credit-card installments & loan simulator, and full asset breakdown (Liquid, Investments, Fixed Assets, Liabilities).
+- **Gamification & Moku AI**: Animated GIF Moku evolution & Streak page, No-Spend checklist calendar, 5-part Health Report, 15 Octagonal Badges + Showcase, PNG Share Posters, and offline **Moku AI** chat & local memory.
 
 ---
 
-## Struktur Direktori
+## Directory Structure
 
 ```text
 F:\Moneyku
 ├── assets/
-│   ├── icon/moneyku_icon.png      # Ikon aplikasi Moneyku
-│   └── mascot/*.png, *.gif        # Aset statis & animasi GIF maskot Moku
+│   ├── icon/moneyku_icon.png      # Moneyku launcher & brand icon
+│   └── mascot/*.png, *.gif        # Moku static PNG & animated GIF sprites
 ├── lib/
-│   ├── bridge/rust_bridge.dart    # Wrapper dart:ffi ke moneyku_core
-│   ├── models/moneyku_models.dart # Model Dart (Wallet, Transaction, HealthReport, dll.)
-│   ├── pages/                     # 14 halaman fitur (Dashboard, Streak, Reports, Goals, dll.)
-│   ├── shell/app_shell.dart       # Floating dock & tata letak utama
-│   ├── theme/glass_theme.dart     # Palet dual-tone, GlassCard, MokuMascotImage
+│   ├── bridge/rust_bridge.dart    # dart:ffi wrapper to moneyku_core
+│   ├── models/moneyku_models.dart # Dart domain models (Wallet, Transaction, HealthReport, etc.)
+│   ├── pages/                     # 14 feature screens (Dashboard, Streak, Reports, Goals, etc.)
+│   ├── shell/app_shell.dart       # Floating dock & navigation chrome
+│   ├── theme/glass_theme.dart     # Dual-tone palette, GlassCard, MokuMascotImage
 │   ├── widgets/                   # CatatSheet, Charts, Jelajah, Lencana, TxWidgets
-│   └── main.dart                  # Entry point & state coordinator
+│   └── main.dart                  # Application entrypoint & state coordinator
 ├── src/
-│   ├── lib.rs                     # Root pustaka moneyku_core (cdylib / rlib)
-│   ├── ffi.rs                     # Eksposur C ABI (moneyku_init, moneyku_call, moneyku_free_string)
-│   ├── actions.rs                 # Dispatcher perintah JSON & mutasi state
-│   ├── finance.rs                 # Health score, kalkulator aman, parser struk, Moku AI
-│   ├── models.rs                  # Definisi struct serde domain keuangan
-│   └── store.rs                   # Persistensi JSON lokal & initial seed
+│   ├── lib.rs                     # moneyku_core library root (cdylib / rlib)
+│   ├── ffi.rs                     # C ABI exports (moneyku_init, moneyku_call, moneyku_free_string)
+│   ├── actions.rs                 # JSON action dispatcher & state mutations
+│   ├── finance.rs                 # Health engine, safe evaluator, OCR parser, Moku AI
+│   ├── models.rs                  # Serde domain structs
+│   └── store.rs                   # Atomic local JSON store & seed data
 ├── scripts/
-│   └── build_rust_ffi.ps1         # Script compile moneyku_core.dll & Android libmoneyku_core.so
-├── screenshots/                   # Screenshot antarmuka untuk dokumentasi
+│   └── build_rust_ffi.ps1         # Cross-compile script for Windows .dll & Android .so libs
+├── screenshots/                   # Documentation screenshots
 ├── test/
-│   └── widget_test.dart           # Unit & widget test Flutter
+│   └── widget_test.dart           # Flutter unit & widget tests
 ├── Cargo.toml
 └── pubspec.yaml
 ```
 
 ---
 
-## Menjalankan & Build
+## Getting Started & Build
 
-Pastikan **Flutter SDK**, **Rust Toolchain** (`cargo` + target `x86_64-linux-android` & `aarch64-linux-android`), serta **Android NDK** sudah terpasang.
+Ensure **Flutter SDK**, **Rust Toolchain** (`cargo` with `x86_64-linux-android` & `aarch64-linux-android` targets), and **Android NDK** are installed.
 
 ```powershell
-# 1. Jalankan unit test Rust core
+# 1. Run Rust core unit tests
 cargo test --offline
 
-# 2. Build shared library Rust FFI (.dll Windows + .so Android arm64-v8a & x86_64)
+# 2. Build Rust FFI shared libraries (Windows .dll + Android arm64-v8a & x86_64 .so)
 powershell -ExecutionPolicy Bypass -File scripts/build_rust_ffi.ps1
 
-# 3. Analisis statis & unit/widget test Flutter
+# 3. Run Flutter static analysis & widget tests
 flutter analyze
 flutter test --no-pub
 
-# 4. Jalankan di perangkat/emulator atau build APK release
+# 4. Launch app or build release APK
 flutter run
 flutter build apk --release --no-pub
 ```
