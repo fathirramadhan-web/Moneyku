@@ -188,9 +188,17 @@ class _CatatSheetState extends State<CatatSheet> {
       ),
     );
     if (ok == true && ctrl.text.trim().isNotEmpty) {
+      if (_walletId == null) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Buat dompet terlebih dahulu di menu Dompet')),
+          );
+        }
+        return;
+      }
       final res = RustBridge.instance.call('batch_create_tx', {
         'text': ctrl.text.trim(),
-        'wallet_id': _walletId ?? 'w-bca',
+        'wallet_id': _walletId,
         'mode': widget.mode,
         'date': _date,
       });
@@ -395,7 +403,12 @@ class _CatatSheetState extends State<CatatSheet> {
       );
       return;
     }
-    if (_walletId == null) return;
+    if (_walletId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Buat dompet terlebih dahulu di menu Dompet')),
+      );
+      return;
+    }
     if (_txType == 'transfer' && _walletId == _toWalletId) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Dompet asal dan tujuan harus berbeda')),

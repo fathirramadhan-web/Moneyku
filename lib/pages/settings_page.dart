@@ -387,13 +387,13 @@ class _SettingsPageState extends State<SettingsPage> {
                 ),
                 Divider(height: 1, color: palette.sheetLine),
                 ListTile(
-                  leading: const Icon(Icons.restart_alt_rounded, color: GlassTokens.neg),
-                  title: const Text('Reset Data Demo', style: TextStyle(fontWeight: FontWeight.w700, color: GlassTokens.neg)),
+                  leading: const Icon(Icons.delete_sweep_rounded, color: GlassTokens.neg),
+                  title: const Text('Hapus Semua Data', style: TextStyle(fontWeight: FontWeight.w700, color: GlassTokens.neg)),
                   onTap: () {
                     RustBridge.instance.call('reset_db');
                     widget.onRefresh();
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Database direset ke data demo')),
+                      const SnackBar(content: Text('Semua data berhasil dikosongkan')),
                     );
                   },
                 ),

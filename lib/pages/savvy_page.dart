@@ -40,7 +40,8 @@ class _SavvyPageState extends State<SavvyPage> {
   @override
   Widget build(BuildContext context) {
     final palette = MoneykuPalette.fromSettings(widget.data.settings);
-    final name = widget.data.settings['full_name']?.toString().split(' ').first ?? 'Kamu';
+    final rawName = widget.data.settings['full_name']?.toString().trim() ?? '';
+    final name = rawName.isNotEmpty ? rawName.split(' ').first : 'Kamu';
 
     return MoneykuHeroBackdrop(
       palette: palette,

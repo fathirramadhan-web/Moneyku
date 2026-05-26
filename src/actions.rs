@@ -1076,9 +1076,29 @@ pub fn dispatch_action(state: &AppState, action: &str, payload: &str) -> Result<
 mod tests {
     use super::*;
 
+    fn test_db_with_wallet() -> AppDatabase {
+        let mut db = default_seed();
+        db.wallets.push(Wallet {
+            id: "w-cash".into(),
+            name: "Tunai".into(),
+            kind: WalletKind::Cash,
+            balance: 500_000,
+            initial_balance: 500_000,
+            currency: "IDR".into(),
+            color: "#22C55E".into(),
+            icon: "💵".into(),
+            exclude_from_balance: false,
+            credit_limit: None,
+            billing_date: None,
+            due_date: None,
+            mode: WorkspaceMode::Personal,
+        });
+        db
+    }
+
     #[test]
     fn test_transaction_updates_wallet_balance() {
-        let mut db = default_seed();
+        let mut db = test_db_with_wallet();
         let before = db.wallets.iter().find(|w| w.id == "w-cash").unwrap().balance;
         insert_transaction_inner(
             &mut db,
@@ -1103,10 +1123,28 @@ mod tests {
 
     #[test]
     fn test_health_report_computes_net_worth() {
-        let db = default_seed();
+        let mut db = test_db_with_wallet();
         let ym = Local::now().format("%Y-%m").to_string();
+        let today = Local::now().format("%Y-%m-%d").to_string();
+        insert_transaction_inner(
+            &mut db,
+            CreateTxReq {
+                tx_type: "income".into(),
+                amount: 5_000_000,
+                date: Some(today),
+                time: Some("09:00".into()),
+                description: Some("Gaji".into()),
+                category_id: Some("cat-salary".into()),
+                wallet_id: "w-cash".into(),
+                to_wallet_id: None,
+                admin_fee: None,
+                notes: None,
+                mode: Some(WorkspaceMode::Personal),
+                is_prive: None,
+            },
+        );
         let rep = compute_health_report(&db, &WorkspaceMode::Personal, &ym, 15);
-        assert!(rep.net_worth > 0);
+        assert_eq!(rep.net_worth, 5_500_000);
         assert!(rep.score >= 50);
     }
 }

@@ -52,8 +52,10 @@ class ProfilePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = MoneykuPalette.fromSettings(data.settings);
-    final name = data.settings['full_name']?.toString() ?? 'Fathir Ramadhan';
-    final email = data.settings['email']?.toString() ?? 'fathir@moneyku.app';
+    final rawName = data.settings['full_name']?.toString().trim() ?? '';
+    final name = rawName.isNotEmpty ? rawName : 'Pengguna Moneyku';
+    final rawEmail = data.settings['email']?.toString().trim() ?? '';
+    final email = rawEmail.isNotEmpty ? rawEmail : 'Belum diatur';
     final initial = name.trim().isNotEmpty ? name.trim()[0].toUpperCase() : 'M';
     final streak = (data.streak['current_streak'] as num?)?.toInt() ?? 0;
     final longest = (data.streak['longest_streak'] as num?)?.toInt() ?? 0;

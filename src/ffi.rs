@@ -72,6 +72,8 @@ mod tests {
 
         let v: serde_json::Value = serde_json::from_str(&resp).unwrap();
         assert_eq!(v["ok"], true);
-        assert!(v["data"]["db"]["wallets"].as_array().unwrap().len() >= 4);
+        assert_eq!(v["data"]["db"]["wallets"].as_array().unwrap().len(), 0);
+        assert_eq!(v["data"]["db"]["transactions"].as_array().unwrap().len(), 0);
+        assert!(!v["data"]["db"]["categories"].as_array().unwrap().is_empty());
     }
 }

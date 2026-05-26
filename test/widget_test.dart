@@ -1,6 +1,7 @@
 ﻿import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moneyku/models/moneyku_models.dart';
+import 'package:moneyku/pages/dashboard_page.dart';
 import 'package:moneyku/pages/streak_page.dart';
 import 'package:moneyku/theme/glass_theme.dart';
 import 'package:moneyku/widgets/glass_charts.dart';
@@ -221,5 +222,98 @@ void main() {
     expect(find.text('Tampilkan health'), findsOneWidget);
     expect(find.text('Tulis sendiri'), findsOneWidget);
     expect(find.text('Simpan gambar'), findsOneWidget);
+  });
+
+  testWidgets('DashboardPage and StreakPage render cleanly in completely empty state', (tester) async {
+    final now = DateTime.now();
+    final ym = '${now.year}-${now.month.toString().padLeft(2, '0')}';
+    final emptyData = MoneykuStateData(
+      rawDb: const {},
+      settings: const {'display_mode': 'dua_warna', 'accent_theme': 'mint', 'full_name': 'Pengguna Moneyku'},
+      wallets: const [],
+      categories: const [],
+      transactions: const [],
+      budgets: const [],
+      goals: const [],
+      debts: const [],
+      splits: const [],
+      recurrings: const [],
+      installments: const [],
+      fixedAssets: const [],
+      investments: const [],
+      streak: const {
+        'current_streak': 0,
+        'shields_available': 0,
+        'no_spend_dates': <String>[],
+        'unlocked_badges': <String>[],
+        'showcase': <String>[],
+      },
+      savvyMessages: const [],
+      savvyMemories: const [],
+      couple: const {'id': 'cs-1', 'name': 'Ruang Couple', 'members': <dynamic>[]},
+      business: const {'id': 'org-1', 'name': 'Bisnis Saya', 'members': <dynamic>[]},
+      notifications: const [],
+      monthlyNotes: const [],
+      tickets: const [],
+      report: HealthReportModel(
+        score: 0,
+        grade: 'D',
+        savingsRatePct: 0,
+        monthlyIncome: 0,
+        monthlyExpense: 0,
+        netCashflow: 0,
+        totalBudget: 0,
+        dailySafeSpend: 0,
+        remainingDays: 15,
+        emergencyFundTarget: 0,
+        emergencyFundCovered: 0,
+        netWorth: 0,
+        liquidAssets: 0,
+        investmentAssets: 0,
+        fixedAssetsValue: 0,
+        liabilities: 0,
+        savvyLevel: 1,
+        savvyStage: 'Telur',
+        insights: const [],
+      ),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: DashboardPage(
+            data: emptyData,
+            mode: 'personal',
+            ym: ym,
+            txFilter: 'all',
+            search: '',
+            onShiftYm: (_) {},
+            onTxFilter: (_) {},
+            onSearch: (_) {},
+            onNavigate: (_) {},
+            onOpenCatat: () {},
+            onOpenTransfer: () {},
+            onOpenNotifications: () {},
+            onToggleHideBalance: () {},
+            onRefresh: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.text('Rp 0'), findsWidgets);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: StreakPage(
+          data: emptyData,
+          onBack: () {},
+          onRefresh: () {},
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.text('Belum cukup data'), findsOneWidget);
+    expect(find.text('0/15'), findsOneWidget);
   });
 }
