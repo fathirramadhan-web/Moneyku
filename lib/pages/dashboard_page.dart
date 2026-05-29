@@ -796,7 +796,7 @@ class _DashboardPageState extends State<DashboardPage> {
                               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
                             ),
                             onPressed: () {
-                              RustBridge.instance.call('toggle_no_spend', {'date': today});
+                              RustBridge.instance.call('toggle_no_spend', {'date': today, 'mode': widget.mode});
                               widget.onRefresh();
                             },
                             child: Text(

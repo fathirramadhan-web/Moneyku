@@ -96,6 +96,7 @@ const List<String> _kMonthsId = [
 
 class StreakPage extends StatefulWidget {
   final MoneykuStateData data;
+  final String mode;
   final VoidCallback onBack;
   final VoidCallback onRefresh;
   final ValueChanged<String>? onOpenCatatForDate;
@@ -105,6 +106,7 @@ class StreakPage extends StatefulWidget {
   const StreakPage({
     super.key,
     required this.data,
+    this.mode = 'personal',
     required this.onBack,
     required this.onRefresh,
     this.onOpenCatatForDate,
@@ -163,7 +165,9 @@ class _StreakPageState extends State<StreakPage> {
     final currentStageIndex = math.max(0, _kStages.indexWhere((s) => s.key == levelDef.stageKey));
     final nextStage = currentStageIndex + 1 < _kStages.length ? _kStages[currentStageIndex + 1] : null;
     final daysToNext = nextStage != null ? math.max(0, nextStage.minDays - streakDays) : 0;
-    final monthTx = data.transactions.where((t) => t.date.startsWith(ymPrefix)).toList();
+    final monthTx = data.transactions
+        .where((t) => t.mode == widget.mode && t.approvalStatus == 'approved' && t.date.startsWith(ymPrefix))
+        .toList();
     final loggedDaysSet = monthTx.map((t) => t.date).toSet();
     final hasEnoughData = monthTx.length >= 3 && rep.monthlyIncome > 0;
     final mood = _moodKey(rep.score, hasEnoughData);
@@ -312,7 +316,7 @@ class _StreakPageState extends State<StreakPage> {
 
   void _toggleNoSpendDate(BuildContext context, String dateStr, bool alreadyMarked, int newStreakDays) {
     try {
-      RustBridge.instance.call('toggle_no_spend', {'date': dateStr});
+      RustBridge.instance.call('toggle_no_spend', {'date': dateStr, 'mode': widget.mode});
       onRefresh();
       final msg = alreadyMarked
           ? 'Tersimpan. Tanda tanpa belanja dicabut.'
@@ -335,7 +339,13 @@ class _StreakPageState extends State<StreakPage> {
     required int monthNoSpendCount,
     required int estimatedSaved,
   }) {
-    final expensesOnDay = data.transactions.where((t) => t.date == dateStr && t.txType == 'expense').toList();
+    final expensesOnDay = data.transactions
+        .where((t) =>
+            t.date == dateStr &&
+            t.txType == 'expense' &&
+            t.mode == widget.mode &&
+            t.approvalStatus == 'approved')
+        .toList();
     final spendTx = expensesOnDay.isNotEmpty ? expensesOnDay.first : null;
     final hasSpend = spendTx != null;
 
@@ -639,7 +649,9 @@ class _StreakPageState extends State<StreakPage> {
         : 1.0;
     final daysToNext = nextStage != null ? math.max(0, nextStage.minDays - streakDays) : 0;
 
-    final monthTx = data.transactions.where((t) => t.date.startsWith(ymPrefix)).toList();
+    final monthTx = data.transactions
+        .where((t) => t.mode == widget.mode && t.approvalStatus == 'approved' && t.date.startsWith(ymPrefix))
+        .toList();
     final loggedDaysSet = monthTx.map((t) => t.date).toSet();
     final monthExpenseTx = monthTx.where((t) => t.txType == 'expense').toList();
     final hasEnoughData = monthTx.length >= 3 && rep.monthlyIncome > 0;

@@ -252,6 +252,7 @@ class _MoneykuAppState extends State<MoneykuApp> {
       case '/streak':
         return StreakPage(
           data: d,
+          mode: _mode,
           onBack: () => _navigate('/dashboard'),
           onRefresh: _refresh,
           onOpenCatatForDate: (date) => _openCatat(ctx, date: date),

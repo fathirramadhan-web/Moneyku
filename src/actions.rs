@@ -169,7 +169,10 @@ pub fn dispatch_action(state: &AppState, action: &str, payload: &str) -> Result<
             let tx = {
                 let mut db = state.db.write().unwrap();
                 let created = insert_transaction_inner(&mut db, req);
-                if created.tx_type == "expense" {
+                if created.tx_type == "expense"
+                    && created.mode == WorkspaceMode::Personal
+                    && created.approval_status == "approved"
+                {
                     db.streak.no_spend_dates.retain(|d| d != &created.date);
                 }
                 created
@@ -828,16 +831,18 @@ pub fn dispatch_action(state: &AppState, action: &str, payload: &str) -> Result<
                 .and_then(|v| v.as_str())
                 .map(String::from)
                 .unwrap_or_else(|| Local::now().format("%Y-%m-%d").to_string());
+            let mode = parse_mode(val.get("mode").and_then(|v| v.as_str()));
             let mut revoked_conflict: Option<(String, i64)> = None;
             {
                 let mut db = state.db.write().unwrap();
                 if let Some(pos) = db.streak.no_spend_dates.iter().position(|d| d == &date) {
                     db.streak.no_spend_dates.remove(pos);
-                } else if let Some(tx) = db
-                    .transactions
-                    .iter()
-                    .find(|t| t.date == date && t.tx_type == "expense")
-                {
+                } else if let Some(tx) = db.transactions.iter().find(|t| {
+                    t.date == date
+                        && t.tx_type == "expense"
+                        && t.mode == mode
+                        && t.approval_status == "approved"
+                }) {
                     revoked_conflict = Some((tx.description.clone(), tx.amount));
                 } else {
                     db.streak.no_spend_dates.push(date);
