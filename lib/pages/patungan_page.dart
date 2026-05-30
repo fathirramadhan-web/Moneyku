@@ -40,7 +40,7 @@ class _PatunganPageState extends State<PatunganPage> {
         builder: (ctx, setS) {
           final parsedParts = partsCtrl.text.split(',').map((s) => s.trim()).where((s) => s.isNotEmpty).toList();
           final menuTotal = menuItems.fold<int>(0, (a, m) => a + (m['amount'] as int));
-          final totalVal = int.tryParse(totalCtrl.text) ?? menuTotal;
+          final totalVal = menuTotal > 0 ? menuTotal : (int.tryParse(totalCtrl.text) ?? 0);
           final share = (parsedParts.length + 1) > 0 ? totalVal ~/ (parsedParts.length + 1) : totalVal;
 
           return Column(
@@ -142,15 +142,14 @@ class _PatunganPageState extends State<PatunganPage> {
                     const SizedBox(width: 6),
                     IconButton.filled(
                       onPressed: () {
-                        final a = int.tryParse(itemAmtCtrl.text) ?? 0;
+                        final a = int.tryParse(itemAmtCtrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
                         if (itemNameCtrl.text.trim().isNotEmpty && a > 0) {
                           setS(() {
                             menuItems.add({'name': itemNameCtrl.text.trim(), 'amount': a});
                             itemNameCtrl.clear();
                             itemAmtCtrl.clear();
-                            if ((int.tryParse(totalCtrl.text) ?? 0) == 0) {
-                              totalCtrl.text = menuItems.fold<int>(0, (acc, m) => acc + (m['amount'] as int)).toString();
-                            }
+                            totalCtrl.text =
+                                menuItems.fold<int>(0, (acc, m) => acc + (m['amount'] as int)).toString();
                           });
                         }
                       },
