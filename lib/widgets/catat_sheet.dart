@@ -77,14 +77,18 @@ class _CatatSheetState extends State<CatatSheet> {
     super.dispose();
   }
 
-  int _evalCurrent() {
+  int? _evalExprOrNull() {
     final clean = _expr.replaceAll('×', '*').replaceAll('÷', '/').replaceAll('−', '-');
+    final hasOp = _expr.contains(RegExp(r'[+\-×÷]'));
     final res = RustBridge.instance.call('eval_math', {'expr': clean});
     if (res['ok'] == true) {
       return (res['value'] as num).toInt();
     }
-    return int.tryParse(clean.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+    if (hasOp) return null;
+    return int.tryParse(clean.replaceAll(RegExp(r'[^0-9]'), ''));
   }
+
+  int _evalCurrent() => _evalExprOrNull() ?? 0;
 
   String _formattedDisplay() {
     final hasOp = _expr.contains(RegExp(r'[+\-×÷]'));
@@ -396,7 +400,14 @@ class _CatatSheetState extends State<CatatSheet> {
   }
 
   void _submit() {
-    final amount = _evalCurrent();
+    final evaluated = _evalExprOrNull();
+    if (evaluated == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Ekspresi kalkulator tidak valid (mis. pembagian nol)')),
+      );
+      return;
+    }
+    final amount = evaluated;
     if (amount <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Nominal harus lebih dari 0')),
@@ -444,7 +455,8 @@ class _CatatSheetState extends State<CatatSheet> {
     final cats = widget.data.categories.where((c) => c.txType == catType && c.parentId == null).toList();
     final activeWallet = wallets.where((w) => w.id == _walletId).firstOrNull ?? wallets.firstOrNull;
     final destWallet = wallets.where((w) => w.id == _toWalletId).firstOrNull ?? wallets.firstOrNull;
-    final evalPreview = _evalCurrent();
+    final evalNullable = _evalExprOrNull();
+    final evalPreview = evalNullable ?? 0;
     final hasExpr = _expr.contains(RegExp(r'[+\-×÷]'));
 
     return Container(
@@ -625,8 +637,12 @@ class _CatatSheetState extends State<CatatSheet> {
                     if (hasExpr) ...[
                       const SizedBox(height: 4),
                       Text(
-                        '= ${fmtRp(evalPreview)}',
-                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: palette.accent),
+                        evalNullable != null ? '= ${fmtRp(evalPreview)}' : 'Ekspresi tidak valid',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: evalNullable != null ? palette.accent : GlassTokens.neg,
+                        ),
                       ),
                     ],
                     const SizedBox(height: 16),
