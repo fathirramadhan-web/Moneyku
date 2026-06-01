@@ -222,47 +222,55 @@ class _CatatSheetState extends State<CatatSheet> {
       context: context,
       palette: palette,
       title: 'Pindai Struk (OCR)',
-      builder: (ctx) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            'Tempel teks struk belanja atau isi contoh struk untuk diekstrak otomatis oleh engine Rust.',
-            style: TextStyle(fontSize: 13, color: palette.sheetMute),
-          ),
-          const SizedBox(height: 10),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: ActionChip(
-              label: const Text('Isi Contoh Struk'),
-              onPressed: () {
-                ctrl.text = 'KOPI SENJA\nEs Kopi Susu x2 50.000\nCroissant 36.350\nTOTAL 86.350';
-              },
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Tempel teks struk belanja atau isi contoh struk untuk diekstrak otomatis oleh engine Rust.',
+              style: TextStyle(fontSize: 13, color: palette.sheetMute),
             ),
-          ),
-          const SizedBox(height: 10),
-          TextField(
-            controller: ctrl,
-            maxLines: 5,
-            style: TextStyle(color: palette.sheetFg),
-            decoration: InputDecoration(
-              hintText: 'KOPI SENJA\nEs Kopi Susu 50.000\nTOTAL 86.350',
-              filled: true,
-              fillColor: palette.sheetCard,
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+            const SizedBox(height: 10),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: ActionChip(
+                label: const Text('Isi Contoh Struk'),
+                onPressed: () {
+                  const sample = 'KOPI SENJA\nEs Kopi Susu x2 50.000\nCroissant 36.350\nTOTAL 86.350';
+                  setS(() {
+                    ctrl.value = const TextEditingValue(
+                      text: sample,
+                      selection: TextSelection.collapsed(offset: sample.length),
+                    );
+                  });
+                },
+              ),
             ),
-          ),
-          const SizedBox(height: 14),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: palette.accent,
-              foregroundColor: palette.accentOnColor,
-              padding: const EdgeInsets.symmetric(vertical: 15),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+            const SizedBox(height: 10),
+            TextField(
+              controller: ctrl,
+              maxLines: 5,
+              style: TextStyle(color: palette.sheetFg),
+              decoration: InputDecoration(
+                hintText: 'KOPI SENJA\nEs Kopi Susu 50.000\nTOTAL 86.350',
+                filled: true,
+                fillColor: palette.sheetCard,
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+              ),
             ),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Ekstrak Struk', style: TextStyle(fontWeight: FontWeight.w800)),
-          ),
-        ],
+            const SizedBox(height: 14),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: palette.accent,
+                foregroundColor: palette.accentOnColor,
+                padding: const EdgeInsets.symmetric(vertical: 15),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+              ),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Ekstrak Struk', style: TextStyle(fontWeight: FontWeight.w800)),
+            ),
+          ],
+        ),
       ),
     );
     if (ok == true && ctrl.text.trim().isNotEmpty) {
