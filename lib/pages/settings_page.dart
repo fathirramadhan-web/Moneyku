@@ -10,6 +10,7 @@ class SettingsPage extends StatefulWidget {
   final VoidCallback onRefresh;
   final VoidCallback onLockNow;
   final ValueChanged<String> onNavigate;
+  final VoidCallback? onResetAll;
 
   const SettingsPage({
     super.key,
@@ -18,6 +19,7 @@ class SettingsPage extends StatefulWidget {
     required this.onRefresh,
     required this.onLockNow,
     required this.onNavigate,
+    this.onResetAll,
   });
 
   @override
@@ -391,7 +393,11 @@ class _SettingsPageState extends State<SettingsPage> {
                   title: const Text('Hapus Semua Data', style: TextStyle(fontWeight: FontWeight.w700, color: GlassTokens.neg)),
                   onTap: () {
                     RustBridge.instance.call('reset_db');
-                    widget.onRefresh();
+                    if (widget.onResetAll != null) {
+                      widget.onResetAll!();
+                    } else {
+                      widget.onRefresh();
+                    }
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(content: Text('Semua data berhasil dikosongkan')),
                     );

@@ -61,6 +61,18 @@ class _MoneykuAppState extends State<MoneykuApp> {
     });
   }
 
+  void _resetAllState() {
+    setState(() {
+      _mode = 'personal';
+      _ym = DateTime.now().toIso8601String().substring(0, 7);
+      _txFilter = 'all';
+      _search = '';
+      _locked = false;
+      _shareBadgeId = null;
+    });
+    _refresh();
+  }
+
   void _openCatat(
     BuildContext ctx, {
     String type = 'expense',
@@ -295,6 +307,7 @@ class _MoneykuAppState extends State<MoneykuApp> {
           onRefresh: _refresh,
           onLockNow: () => setState(() => _locked = true),
           onNavigate: _navigate,
+          onResetAll: _resetAllState,
         );
       case '/couple/review':
         return CoupleReviewPage(data: d, onBack: () => _navigate('/dashboard'), onRefresh: _refresh);
