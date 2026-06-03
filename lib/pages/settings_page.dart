@@ -391,14 +391,43 @@ class _SettingsPageState extends State<SettingsPage> {
                 ListTile(
                   leading: const Icon(Icons.delete_sweep_rounded, color: GlassTokens.neg),
                   title: const Text('Hapus Semua Data', style: TextStyle(fontWeight: FontWeight.w700, color: GlassTokens.neg)),
-                  onTap: () {
+                  onTap: () async {
+                    final messenger = ScaffoldMessenger.of(context);
+                    final confirmed = await showDialog<bool>(
+                      context: context,
+                      builder: (ctx) => AlertDialog(
+                        backgroundColor: palette.sheetBg,
+                        title: Text(
+                          'Hapus Semua Data?',
+                          style: TextStyle(color: palette.sheetFg, fontWeight: FontWeight.w800),
+                        ),
+                        content: Text(
+                          'Seluruh dompet, transaksi, target, hutang, aset, dan streak akan dikosongkan permanen.',
+                          style: TextStyle(color: palette.sheetMute),
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.of(ctx).pop(false),
+                            child: Text('Batal', style: TextStyle(color: palette.sheetMute)),
+                          ),
+                          TextButton(
+                            onPressed: () => Navigator.of(ctx).pop(true),
+                            child: const Text(
+                              'Hapus',
+                              style: TextStyle(color: GlassTokens.neg, fontWeight: FontWeight.w800),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                    if (confirmed != true || !mounted) return;
                     RustBridge.instance.call('reset_db');
                     if (widget.onResetAll != null) {
                       widget.onResetAll!();
                     } else {
                       widget.onRefresh();
                     }
-                    ScaffoldMessenger.of(context).showSnackBar(
+                    messenger.showSnackBar(
                       const SnackBar(content: Text('Semua data berhasil dikosongkan')),
                     );
                   },
