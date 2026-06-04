@@ -107,68 +107,87 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Future<void> _openPinSheet(MoneykuPalette palette) async {
     bool pinEnabled = widget.data.settings['pin_enabled'] == true;
+    String? pinError;
     await showMoneykuSheet<void>(
       context: context,
       palette: palette,
       title: 'Keamanan PIN',
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setS) => Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              value: pinEnabled,
-              onChanged: (v) => setS(() => pinEnabled = v),
-              title: Text('Aktifkan Kunci PIN', style: TextStyle(fontWeight: FontWeight.w700, color: palette.sheetFg)),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: _pinCtrl,
-              keyboardType: TextInputType.number,
-              obscureText: true,
-              style: TextStyle(color: palette.sheetFg),
-              decoration: InputDecoration(
-                labelText: 'Kode PIN (6 digit)',
-                filled: true,
-                fillColor: palette.sheetCard,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+        builder: (ctx, setS) {
+          bool validateAndSave() {
+            final code = _pinCtrl.text.trim();
+            if (pinEnabled && !RegExp(r'^\d{4,6}$').hasMatch(code)) {
+              setS(() => pinError = 'PIN harus terdiri dari 4–6 digit angka.');
+              return false;
+            }
+            _updateSetting({
+              'pin_enabled': pinEnabled,
+              'pin_code': code.isEmpty ? '123456' : code,
+            });
+            return true;
+          }
+
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                value: pinEnabled,
+                onChanged: (v) => setS(() {
+                  pinEnabled = v;
+                  pinError = null;
+                }),
+                title: Text('Aktifkan Kunci PIN', style: TextStyle(fontWeight: FontWeight.w700, color: palette.sheetFg)),
               ),
-            ),
-            const SizedBox(height: 14),
-            Row(
-              children: [
-                if (pinEnabled)
+              const SizedBox(height: 8),
+              TextField(
+                controller: _pinCtrl,
+                keyboardType: TextInputType.number,
+                obscureText: true,
+                maxLength: 6,
+                onChanged: (_) {
+                  if (pinError != null) setS(() => pinError = null);
+                },
+                style: TextStyle(color: palette.sheetFg),
+                decoration: InputDecoration(
+                  labelText: 'Kode PIN (4–6 digit)',
+                  errorText: pinError,
+                  counterText: '',
+                  filled: true,
+                  fillColor: palette.sheetCard,
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  if (pinEnabled)
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () {
+                          if (!validateAndSave()) return;
+                          Navigator.pop(ctx);
+                          widget.onLockNow();
+                        },
+                        child: const Text('Kunci Sekarang'),
+                      ),
+                    ),
+                  if (pinEnabled) const SizedBox(width: 10),
                   Expanded(
-                    child: OutlinedButton(
+                    child: FilledButton(
+                      style: FilledButton.styleFrom(backgroundColor: palette.accent, foregroundColor: palette.accentOnColor),
                       onPressed: () {
-                        _updateSetting({
-                          'pin_enabled': true,
-                          'pin_code': _pinCtrl.text.isEmpty ? '123456' : _pinCtrl.text,
-                        });
+                        if (!validateAndSave()) return;
                         Navigator.pop(ctx);
-                        widget.onLockNow();
                       },
-                      child: const Text('Kunci Sekarang'),
+                      child: const Text('Simpan PIN', style: TextStyle(fontWeight: FontWeight.w800)),
                     ),
                   ),
-                if (pinEnabled) const SizedBox(width: 10),
-                Expanded(
-                  child: FilledButton(
-                    style: FilledButton.styleFrom(backgroundColor: palette.accent, foregroundColor: palette.accentOnColor),
-                    onPressed: () {
-                      _updateSetting({
-                        'pin_enabled': pinEnabled,
-                        'pin_code': _pinCtrl.text.isEmpty ? '123456' : _pinCtrl.text,
-                      });
-                      Navigator.pop(ctx);
-                    },
-                    child: const Text('Simpan PIN', style: TextStyle(fontWeight: FontWeight.w800)),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
+                ],
+              ),
+            ],
+          );
+        },
       ),
     );
   }
