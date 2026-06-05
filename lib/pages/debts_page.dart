@@ -35,6 +35,8 @@ class _DebtsPageState extends State<DebtsPage> {
     bool adjustWallet = true;
     final wallets = widget.data.wallets.where((w) => w.mode == widget.mode).toList();
     String? walletId = wallets.firstOrNull?.id;
+    String? amtError;
+    String? nameError;
 
     await showMoneykuSheet<void>(
       context: context,
@@ -54,9 +56,13 @@ class _DebtsPageState extends State<DebtsPage> {
             const SizedBox(height: 6),
             TextField(
               controller: nameCtrl,
+              onChanged: (_) {
+                if (nameError != null) setS(() => nameError = null);
+              },
               style: TextStyle(color: palette.sheetFg),
               decoration: InputDecoration(
                 hintText: 'cth. Budi Santoso',
+                errorText: nameError,
                 filled: true,
                 fillColor: palette.sheetCard,
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
@@ -68,9 +74,13 @@ class _DebtsPageState extends State<DebtsPage> {
             TextField(
               controller: amtCtrl,
               keyboardType: TextInputType.number,
+              onChanged: (_) {
+                if (amtError != null) setS(() => amtError = null);
+              },
               style: TextStyle(color: palette.sheetFg),
               decoration: InputDecoration(
                 hintText: '0',
+                errorText: amtError,
                 filled: true,
                 fillColor: palette.sheetCard,
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
@@ -157,11 +167,19 @@ class _DebtsPageState extends State<DebtsPage> {
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
               ),
               onPressed: () {
-                if (nameCtrl.text.trim().isEmpty) return;
+                final cleanName = nameCtrl.text.trim();
+                final parsedAmt = int.tryParse(amtCtrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+                if (cleanName.isEmpty || parsedAmt <= 0) {
+                  setS(() {
+                    nameError = cleanName.isEmpty ? 'Nama wajib diisi' : null;
+                    amtError = parsedAmt <= 0 ? 'Nominal harus lebih dari Rp 0' : null;
+                  });
+                  return;
+                }
                 RustBridge.instance.call('create_debt', {
                   'debt_type': dtype,
-                  'person_name': nameCtrl.text.trim(),
-                  'amount': int.tryParse(amtCtrl.text) ?? 0,
+                  'person_name': cleanName,
+                  'amount': parsedAmt,
                   'description': descCtrl.text,
                   'wallet_id': walletId,
                   'adjust_wallet': adjustWallet,
