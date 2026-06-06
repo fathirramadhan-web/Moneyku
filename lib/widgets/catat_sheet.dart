@@ -407,7 +407,7 @@ class _CatatSheetState extends State<CatatSheet> {
     );
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     final evaluated = _evalExprOrNull();
     if (evaluated == null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -433,6 +433,42 @@ class _CatatSheetState extends State<CatatSheet> {
         const SnackBar(content: Text('Dompet asal dan tujuan harus berbeda')),
       );
       return;
+    }
+
+    if (_txType == 'expense' || _txType == 'transfer') {
+      final src = widget.data.wallets.where((w) => w.id == _walletId).firstOrNull;
+      final deduction = amount + (_txType == 'transfer' ? _adminFee : 0);
+      if (src != null && src.kind != 'credit_card' && deduction > src.balance) {
+        final palette = MoneykuPalette.fromSettings(widget.data.settings);
+        final proceed = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            backgroundColor: palette.sheetBg,
+            title: Text(
+              'Saldo Dompet Tidak Cukup',
+              style: TextStyle(color: palette.sheetFg, fontWeight: FontWeight.w800),
+            ),
+            content: Text(
+              'Nominal ${fmtRp(deduction)} melebihi saldo ${src.name} (${fmtRp(src.balance)}). Tetap lanjutkan?',
+              style: TextStyle(color: palette.sheetMute),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: Text('Batal', style: TextStyle(color: palette.sheetMute)),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(true),
+                child: const Text(
+                  'Tetap Catat',
+                  style: TextStyle(color: GlassTokens.neg, fontWeight: FontWeight.w800),
+                ),
+              ),
+            ],
+          ),
+        );
+        if (proceed != true || !mounted) return;
+      }
     }
 
     RustBridge.instance.call('create_tx', {
