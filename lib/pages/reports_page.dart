@@ -341,8 +341,46 @@ class _ReportsPageState extends State<ReportsPage> {
     );
   }
 
+  (DateTime, DateTime) _weekRange() {
+    final now = DateTime.now();
+    final parts = widget.ym.split('-');
+    final y = int.tryParse(parts[0]) ?? now.year;
+    final m = int.tryParse(parts[1]) ?? now.month;
+    final anchor = (y == now.year && m == now.month)
+        ? DateTime(now.year, now.month, now.day)
+        : DateTime(y, m, 1);
+    final monday = anchor.subtract(Duration(days: anchor.weekday - 1));
+    final sunday = monday.add(const Duration(days: 6));
+    return (monday, sunday);
+  }
+
+  String _periodTitle() {
+    if (_period == 'minggu') {
+      final (s, e) = _weekRange();
+      return 'Minggu (${s.day}/${s.month}–${e.day}/${e.month})';
+    }
+    if (_period == 'tahun') return widget.ym.substring(0, 4);
+    if (_period == 'kustom' && _customRange != null) {
+      return '${_customRange!.start.toIso8601String().substring(0, 10)} — ${_customRange!.end.toIso8601String().substring(0, 10)}';
+    }
+    return ymLabel(widget.ym);
+  }
+
+  String _periodShortTag() {
+    if (_period == 'minggu') return 'Minggu Ini';
+    if (_period == 'tahun') return widget.ym.substring(0, 4);
+    if (_period == 'kustom') return 'Kustom';
+    return ymShortLabel(widget.ym);
+  }
+
   bool _txMatchesPeriod(TransactionItem t) {
     if (t.mode != widget.mode || t.approvalStatus != 'approved') return false;
+    if (_period == 'minggu') {
+      final d = DateTime.tryParse(t.date);
+      if (d == null) return false;
+      final (s, e) = _weekRange();
+      return !d.isBefore(s) && !d.isAfter(e);
+    }
     if (_period == 'tahun') return t.date.startsWith(widget.ym.substring(0, 4));
     if (_period == 'kustom' && _customRange != null) {
       final d = DateTime.tryParse(t.date);
@@ -515,7 +553,7 @@ class _ReportsPageState extends State<ReportsPage> {
                         onTap: () => widget.onShiftYm(-1),
                       ),
                       Text(
-                        _period == 'tahun' ? widget.ym.substring(0, 4) : ymLabel(widget.ym),
+                        _periodTitle(),
                         style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: palette.heroFg),
                       ),
                       MoneykuCircleBtn(
@@ -571,7 +609,7 @@ class _ReportsPageState extends State<ReportsPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Arus bersih ${ymShortLabel(widget.ym)}', style: TextStyle(fontSize: 13.5, color: palette.heroMute)),
+              Text('Arus bersih ${_periodShortTag()}', style: TextStyle(fontSize: 13.5, color: palette.heroMute)),
               const SizedBox(height: 4),
               Text(
                 fmtRp(netCashflow, hidden: hidden),
@@ -608,7 +646,7 @@ class _ReportsPageState extends State<ReportsPage> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('Ringkasan ${ymShortLabel(widget.ym)}',
+                  Text('Ringkasan ${_periodShortTag()}',
                       style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: palette.sheetFg)),
                   Text('${txs.length} transaksi', style: TextStyle(fontSize: 13, color: palette.sheetMute)),
                 ],
