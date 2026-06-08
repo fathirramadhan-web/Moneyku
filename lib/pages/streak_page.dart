@@ -483,6 +483,82 @@ class _StreakPageState extends State<StreakPage> {
     );
   }
 
+  void _showLoggedDaySheet(BuildContext context, MoneykuPalette palette, String dateStr, bool isNs) {
+    final dayTxs = data.transactions
+        .where((t) => t.date == dateStr && t.mode == widget.mode && t.approvalStatus == 'approved')
+        .toList();
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: palette.sheetBg,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(22, 20, 22, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                _formatDateLongId(dateStr),
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: palette.sheetFg),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                isNs
+                    ? 'Ditandai Tanpa Belanja (Final). Tidak ada pengeluaran tercatat pada hari ini.'
+                    : '${dayTxs.length} transaksi tercatat pada tanggal ini.',
+                style: TextStyle(fontSize: 13.5, color: palette.sheetMute, height: 1.4),
+              ),
+              if (dayTxs.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                for (final t in dayTxs.take(4))
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            t.description,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: palette.sheetFg),
+                          ),
+                        ),
+                        Text(
+                          fmtRp(t.amount),
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                            color: t.txType == 'income' ? palette.posColor : palette.sheetFg,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: () => Navigator.of(ctx).pop(),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: palette.sheetFg,
+                    foregroundColor: palette.sheetBg,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                  ),
+                  child: const Text('Tutup', style: TextStyle(fontWeight: FontWeight.w700)),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   void _useShield(BuildContext context) {
     try {
       RustBridge.instance.call('use_shield', {});
@@ -1145,40 +1221,44 @@ class _StreakPageState extends State<StreakPage> {
                         border = Border.all(color: palette.sheetMute.withValues(alpha: 0.45));
                       }
 
-                      final canInteractiveSheet = !isFuture && (dateStr == today || dateStr == yesterday) && !hasLog;
-
-                      return GestureDetector(
-                        onTap: isFuture
-                            ? null
-                            : () {
-                                if (canInteractiveSheet || isNs && (dateStr == today || dateStr == yesterday)) {
-                                  _showNoSpendActionSheet(
-                                    context,
-                                    palette,
-                                    dateStr: dateStr,
-                                    isToday: dateStr == today,
-                                    isMarked: isNs,
-                                    streakDays: streakDays,
-                                    monthNoSpendCount: monthNoSpendCount,
-                                    estimatedSaved: estimatedSaved,
-                                  );
-                                } else if (!hasLog && !isNs) {
-                                  _showTooOldDayDialog(context, palette, dateStr, shields);
-                                }
-                              },
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: bg,
-                            border: border,
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          alignment: Alignment.center,
-                          child: Text(
-                            '$day',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: isNs || isToday ? FontWeight.w700 : FontWeight.w500,
-                              color: fg,
+                      return Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(10),
+                          onTap: isFuture
+                              ? null
+                              : () {
+                                  if (dateStr == today || dateStr == yesterday) {
+                                    _showNoSpendActionSheet(
+                                      context,
+                                      palette,
+                                      dateStr: dateStr,
+                                      isToday: dateStr == today,
+                                      isMarked: isNs,
+                                      streakDays: streakDays,
+                                      monthNoSpendCount: monthNoSpendCount,
+                                      estimatedSaved: estimatedSaved,
+                                    );
+                                  } else if (isNs || hasLog) {
+                                    _showLoggedDaySheet(context, palette, dateStr, isNs);
+                                  } else {
+                                    _showTooOldDayDialog(context, palette, dateStr, shields);
+                                  }
+                                },
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: bg,
+                              border: border,
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            alignment: Alignment.center,
+                            child: Text(
+                              '$day',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: isNs || isToday ? FontWeight.w700 : FontWeight.w500,
+                                color: fg,
+                              ),
                             ),
                           ),
                         ),
