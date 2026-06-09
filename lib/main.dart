@@ -372,9 +372,16 @@ class _MoneykuAppState extends State<MoneykuApp> {
               body: Center(child: CircularProgressIndicator(color: Color(0xFF00E599))),
             )
           : Builder(
-              builder: (ctx) => Stack(
-                children: [
-                  Scaffold(
+              builder: (ctx) => PopScope(
+                canPop: _route == '/dashboard' && !_locked,
+                onPopInvokedWithResult: (didPop, _) {
+                  if (!didPop && !_locked && _route != '/dashboard') {
+                    _navigate('/dashboard');
+                  }
+                },
+                child: Stack(
+                  children: [
+                    Scaffold(
                     backgroundColor: palette.heroBg,
                     body: AppShell(
                       data: d,
@@ -424,13 +431,14 @@ class _MoneykuAppState extends State<MoneykuApp> {
                       child: _buildRouteBody(ctx),
                     ),
                   ),
-                  if (_locked)
-                    _PinLockOverlay(
-                      expectedPin: d.settings['pin_code']?.toString() ?? '123456',
-                      palette: palette,
-                      onUnlock: () => setState(() => _locked = false),
-                    ),
-                ],
+                    if (_locked)
+                      _PinLockOverlay(
+                        expectedPin: d.settings['pin_code']?.toString() ?? '123456',
+                        palette: palette,
+                        onUnlock: () => setState(() => _locked = false),
+                      ),
+                  ],
+                ),
               ),
             ),
     );
