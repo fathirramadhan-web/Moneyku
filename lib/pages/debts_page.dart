@@ -241,9 +241,12 @@ class _DebtsPageState extends State<DebtsPage> {
     final palette = MoneykuPalette.fromSettings(widget.data.settings);
     final hidden = widget.data.settings['balance_hidden'] == true;
     final modeDebts = widget.data.debts.where((d) => d.mode == widget.mode).toList();
-    final totalOwe = modeDebts.where((d) => d.debtType == 'owed_by_me' && !d.isPaid).fold<int>(0, (a, d) => a + d.remainingAmount);
-    final totalOwed = modeDebts.where((d) => d.debtType == 'owed_to_me' && !d.isPaid).fold<int>(0, (a, d) => a + d.remainingAmount);
-    final list = modeDebts.where((d) => d.debtType == _tab && d.isArchived == _showArchived).toList();
+    final totalOwe = modeDebts.where((d) => d.debtType == 'owed_by_me' && !d.isPaid && !d.isArchived).fold<int>(0, (a, d) => a + d.remainingAmount);
+    final totalOwed = modeDebts.where((d) => d.debtType == 'owed_to_me' && !d.isPaid && !d.isArchived).fold<int>(0, (a, d) => a + d.remainingAmount);
+    final tabDebts = modeDebts.where((d) => d.debtType == _tab).toList();
+    final activeCount = tabDebts.where((d) => !d.isArchived).length;
+    final archivedCount = tabDebts.where((d) => d.isArchived).length;
+    final list = tabDebts.where((d) => d.isArchived == _showArchived).toList();
     final sel = list.where((d) => d.id == _selectedId).firstOrNull ?? list.firstOrNull;
 
     return MoneykuHeroBackdrop(
@@ -321,12 +324,30 @@ class _DebtsPageState extends State<DebtsPage> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(_tab == 'owed_by_me' ? 'Saya berhutang' : 'Orang berhutang',
-                          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: palette.sheetFg)),
-                      TextButton.icon(
-                        onPressed: () => setState(() => _showArchived = !_showArchived),
-                        icon: const Icon(Icons.archive_outlined, size: 17),
-                        label: Text(_showArchived ? 'Aktif' : 'Arsip'),
+                      Expanded(
+                        child: Text(_tab == 'owed_by_me' ? 'Saya berhutang' : 'Orang berhutang',
+                            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: palette.sheetFg)),
+                      ),
+                      Wrap(
+                        spacing: 6,
+                        children: [
+                          ChoiceChip(
+                            label: Text('Aktif ($activeCount)'),
+                            selected: !_showArchived,
+                            onSelected: (_) => setState(() {
+                              _showArchived = false;
+                              _selectedId = null;
+                            }),
+                          ),
+                          ChoiceChip(
+                            label: Text('Arsip ($archivedCount)'),
+                            selected: _showArchived,
+                            onSelected: (_) => setState(() {
+                              _showArchived = true;
+                              _selectedId = null;
+                            }),
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -337,11 +358,15 @@ class _DebtsPageState extends State<DebtsPage> {
                       decoration: BoxDecoration(color: palette.sheetCard, borderRadius: BorderRadius.circular(22)),
                       child: Column(
                         children: [
-                          Icon(Icons.handshake_outlined, size: 42, color: GlassTokens.amber),
+                          Icon(_showArchived ? Icons.archive_outlined : Icons.handshake_outlined, size: 42, color: GlassTokens.amber),
                           const SizedBox(height: 10),
-                          Text('Belum ada catatan', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: palette.sheetFg)),
+                          Text(_showArchived ? 'Belum ada arsip' : 'Belum ada catatan',
+                              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: palette.sheetFg)),
                           const SizedBox(height: 4),
-                          Text('Catat uang yang kamu pinjam atau pinjamkan supaya tidak lupa.',
+                          Text(
+                              _showArchived
+                                  ? 'Catatan yang diarsipkan akan muncul di sini dan terpisah dari daftar aktif.'
+                                  : 'Catat uang yang kamu pinjam atau pinjamkan supaya tidak lupa.',
                               textAlign: TextAlign.center,
                               style: TextStyle(fontSize: 13, color: palette.sheetMute)),
                         ],
@@ -433,6 +458,7 @@ class _DebtsPageState extends State<DebtsPage> {
                                 OutlinedButton(
                                   onPressed: () {
                                     RustBridge.instance.call('archive_debt', {'id': sel.id});
+                                    setState(() => _selectedId = null);
                                     widget.onRefresh();
                                   },
                                   child: Text(sel.isArchived ? 'Aktifkan' : 'Arsipkan'),
