@@ -30,6 +30,30 @@ class _SavvyPageState extends State<SavvyPage> {
     super.dispose();
   }
 
+  Widget _buildFormattedText(String text, TextStyle baseStyle) {
+    final spans = <InlineSpan>[];
+    final pattern = RegExp(r'\*\*(.+?)\*\*');
+    int lastEnd = 0;
+    for (final match in pattern.allMatches(text)) {
+      if (match.start > lastEnd) {
+        spans.add(TextSpan(text: text.substring(lastEnd, match.start)));
+      }
+      spans.add(
+        TextSpan(
+          text: match.group(1),
+          style: const TextStyle(fontWeight: FontWeight.w800),
+        ),
+      );
+      lastEnd = match.end;
+    }
+    if (lastEnd < text.length) {
+      spans.add(TextSpan(text: text.substring(lastEnd)));
+    }
+    return Text.rich(
+      TextSpan(style: baseStyle, children: spans),
+    );
+  }
+
   void _sendPrompt(String text) {
     if (text.trim().isEmpty) return;
     RustBridge.instance.call('savvy_chat', {'message': text.trim()});
@@ -130,9 +154,9 @@ class _SavvyPageState extends State<SavvyPage> {
                           borderRadius: BorderRadius.circular(18),
                           color: m['role'] == 'user' ? palette.accent : palette.sheetCard,
                         ),
-                        child: Text(
+                        child: _buildFormattedText(
                           m['content'].toString(),
-                          style: TextStyle(
+                          TextStyle(
                             fontSize: 13.5,
                             color: m['role'] == 'user' ? palette.accentOnColor : palette.sheetFg,
                             fontWeight: m['role'] == 'user' ? FontWeight.w700 : FontWeight.w500,
