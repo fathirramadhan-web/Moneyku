@@ -520,6 +520,7 @@ class _DashboardPageState extends State<DashboardPage> {
                   const SizedBox(width: 8),
                   MoneykuCircleBtn(
                     icon: Icons.auto_awesome_rounded,
+                    semanticLabel: 'Buka Moku AI',
                     bg: palette.heroSurface,
                     fg: palette.heroFg,
                     onTap: () => widget.onNavigate('/savvy'),
@@ -527,6 +528,7 @@ class _DashboardPageState extends State<DashboardPage> {
                   const SizedBox(width: 8),
                   MoneykuCircleBtn(
                     icon: Icons.notifications_none_rounded,
+                    semanticLabel: 'Notifikasi',
                     bg: palette.heroSurface,
                     fg: palette.heroFg,
                     hasDot: unreadNotifs > 0,
@@ -578,12 +580,24 @@ class _DashboardPageState extends State<DashboardPage> {
                         children: [
                           Text('Saldo tercatat', style: TextStyle(fontSize: 14, color: palette.heroMute)),
                           const SizedBox(width: 8),
-                          InkWell(
-                            onTap: widget.onToggleHideBalance,
-                            child: Icon(
-                              hidden ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-                              size: 17,
-                              color: palette.heroMute,
+                          Semantics(
+                            button: true,
+                            label: hidden ? 'Tampilkan saldo' : 'Sembunyikan saldo',
+                            excludeSemantics: true,
+                            child: Tooltip(
+                              message: hidden ? 'Tampilkan saldo' : 'Sembunyikan saldo',
+                              child: InkWell(
+                                onTap: widget.onToggleHideBalance,
+                                borderRadius: BorderRadius.circular(999),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(4),
+                                  child: Icon(
+                                    hidden ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                                    size: 17,
+                                    color: palette.heroMute,
+                                  ),
+                                ),
+                              ),
                             ),
                           ),
                         ],
@@ -868,6 +882,7 @@ class _DashboardPageState extends State<DashboardPage> {
                     children: [
                       MoneykuCircleBtn(
                         icon: Icons.tune_rounded,
+                        semanticLabel: 'Filter transaksi',
                         bg: (_filterWalletId != null || _filterCategoryId != null)
                             ? palette.accent.withValues(alpha: 0.22)
                             : palette.sheetCard,
@@ -904,6 +919,7 @@ class _DashboardPageState extends State<DashboardPage> {
                       const SizedBox(width: 4),
                       MoneykuCircleBtn(
                         icon: _showSearch ? Icons.close_rounded : Icons.search_rounded,
+                        semanticLabel: _showSearch ? 'Tutup pencarian' : 'Cari transaksi',
                         bg: palette.sheetCard,
                         fg: palette.sheetFg,
                         size: 38,
@@ -977,6 +993,7 @@ class _DashboardPageState extends State<DashboardPage> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       IconButton(
+                        tooltip: 'Bulan sebelumnya',
                         onPressed: () => widget.onShiftYm(-1),
                         icon: Icon(Icons.chevron_left_rounded, color: palette.sheetFg),
                         visualDensity: VisualDensity.compact,
@@ -986,6 +1003,7 @@ class _DashboardPageState extends State<DashboardPage> {
                         style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: palette.sheetMute),
                       ),
                       IconButton(
+                        tooltip: 'Bulan berikutnya',
                         onPressed: () => widget.onShiftYm(1),
                         icon: Icon(Icons.chevron_right_rounded, color: palette.sheetFg),
                         visualDensity: VisualDensity.compact,

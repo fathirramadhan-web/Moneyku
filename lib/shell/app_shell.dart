@@ -159,12 +159,24 @@ class AppShell extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text('Saldo tercatat ($modeLabel)', style: const TextStyle(fontSize: 11.5, color: Color(0xFF9BB0AB))),
-                    InkWell(
-                      onTap: onToggleHideBalance,
-                      child: Icon(
-                        hidden ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-                        size: 18,
-                        color: Colors.white70,
+                    Semantics(
+                      button: true,
+                      label: hidden ? 'Tampilkan saldo' : 'Sembunyikan saldo',
+                      excludeSemantics: true,
+                      child: Tooltip(
+                        message: hidden ? 'Tampilkan saldo' : 'Sembunyikan saldo',
+                        child: InkWell(
+                          onTap: onToggleHideBalance,
+                          borderRadius: BorderRadius.circular(999),
+                          child: Padding(
+                            padding: const EdgeInsets.all(4),
+                            child: Icon(
+                              hidden ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                              size: 18,
+                              color: Colors.white70,
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                   ],
@@ -292,6 +304,7 @@ class AppShell extends StatelessWidget {
         children: [
           Expanded(
             child: _dockTab(
+              label: 'Beranda',
               icon: Icons.home_rounded,
               active: isHome,
               onTap: () => onNavigate('/dashboard'),
@@ -299,6 +312,7 @@ class AppShell extends StatelessWidget {
           ),
           Expanded(
             child: _dockTab(
+              label: 'Dompet',
               icon: Icons.account_balance_wallet_outlined,
               active: isWallets,
               onTap: () => onNavigate('/wallets'),
@@ -306,28 +320,37 @@ class AppShell extends StatelessWidget {
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: GestureDetector(
-              onTap: onOpenCatat,
-              child: Container(
-                width: 58,
-                height: 54,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: palette.accent,
-                  boxShadow: [
-                    BoxShadow(
-                      color: palette.accent.withValues(alpha: 0.38),
-                      blurRadius: 12,
-                      offset: const Offset(0, 3),
+            child: Semantics(
+              button: true,
+              label: 'Catat transaksi',
+              excludeSemantics: true,
+              child: Tooltip(
+                message: 'Catat transaksi',
+                child: GestureDetector(
+                  onTap: onOpenCatat,
+                  child: Container(
+                    width: 58,
+                    height: 54,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: palette.accent,
+                      boxShadow: [
+                        BoxShadow(
+                          color: palette.accent.withValues(alpha: 0.38),
+                          blurRadius: 12,
+                          offset: const Offset(0, 3),
+                        ),
+                      ],
                     ),
-                  ],
+                    child: Icon(Icons.add_rounded, size: 28, color: palette.accentOnColor),
+                  ),
                 ),
-                child: Icon(Icons.add_rounded, size: 28, color: palette.accentOnColor),
               ),
             ),
           ),
           Expanded(
             child: _dockTab(
+              label: 'Laporan',
               icon: Icons.pie_chart_outline_rounded,
               active: isReports,
               onTap: () => onNavigate('/reports'),
@@ -335,6 +358,7 @@ class AppShell extends StatelessWidget {
           ),
           Expanded(
             child: _dockTab(
+              label: 'Jelajah',
               icon: Icons.grid_view_rounded,
               active: isJelajah,
               onTap: onOpenJelajah,
@@ -355,24 +379,34 @@ class AppShell extends StatelessWidget {
   }
 
   Widget _dockTab({
+    required String label,
     required IconData icon,
     required bool active,
     required VoidCallback onTap,
   }) {
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        height: 54,
-        decoration: BoxDecoration(
-          color: active ? Colors.white : Colors.transparent,
-          borderRadius: BorderRadius.circular(999),
-        ),
-        child: Icon(
-          icon,
-          size: 24,
-          color: active ? const Color(0xFF0A1715) : const Color(0xFF8FA39E),
+    return Semantics(
+      button: true,
+      selected: active,
+      label: label,
+      excludeSemantics: true,
+      child: Tooltip(
+        message: label,
+        child: GestureDetector(
+          onTap: onTap,
+          behavior: HitTestBehavior.opaque,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            height: 54,
+            decoration: BoxDecoration(
+              color: active ? Colors.white : Colors.transparent,
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Icon(
+              icon,
+              size: 24,
+              color: active ? const Color(0xFF0A1715) : const Color(0xFF8FA39E),
+            ),
+          ),
         ),
       ),
     );

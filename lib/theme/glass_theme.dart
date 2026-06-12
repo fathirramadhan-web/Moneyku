@@ -374,6 +374,7 @@ class MoneykuCircleBtn extends StatelessWidget {
   final double size;
   final bool hasDot;
   final Color? dotColor;
+  final String? semanticLabel;
 
   const MoneykuCircleBtn({
     super.key,
@@ -384,41 +385,72 @@ class MoneykuCircleBtn extends StatelessWidget {
     this.size = 42,
     this.hasDot = false,
     this.dotColor,
+    this.semanticLabel,
   });
+
+  static String _defaultLabelFor(IconData icon) {
+    if (icon == Icons.arrow_back_rounded) return 'Kembali';
+    if (icon == Icons.close_rounded) return 'Tutup';
+    if (icon == Icons.add_rounded) return 'Tambah';
+    if (icon == Icons.tune_rounded) return 'Filter';
+    if (icon == Icons.search_rounded) return 'Cari';
+    if (icon == Icons.notifications_none_rounded) return 'Notifikasi';
+    if (icon == Icons.auto_awesome_rounded) return 'Moku AI';
+    if (icon == Icons.chevron_left_rounded) return 'Sebelumnya';
+    if (icon == Icons.chevron_right_rounded) return 'Berikutnya';
+    if (icon == Icons.visibility_outlined || icon == Icons.visibility_off_outlined) {
+      return 'Tampilkan atau sembunyikan saldo';
+    }
+    if (icon == Icons.help_outline_rounded) return 'Bantuan';
+    if (icon == Icons.camera_alt_outlined || icon == Icons.qr_code_scanner_rounded) return 'Pindai struk';
+    if (icon == Icons.receipt_long_rounded) return 'Struk';
+    if (icon == Icons.delete_outline_rounded) return 'Hapus';
+    return 'Tombol aksi';
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        Material(
-          color: bg ?? Colors.white.withValues(alpha: 0.11),
-          shape: const CircleBorder(),
-          child: InkWell(
-            onTap: onTap,
-            customBorder: const CircleBorder(),
-            child: SizedBox(
-              width: size,
-              height: size,
-              child: Icon(icon, size: size * 0.48, color: fg ?? Colors.white),
-            ),
-          ),
-        ),
-        if (hasDot)
-          Positioned(
-            right: 1,
-            top: 1,
-            child: Container(
-              width: 10,
-              height: 10,
-              decoration: BoxDecoration(
-                color: dotColor ?? GlassTokens.emerald,
-                shape: BoxShape.circle,
-                border: Border.all(color: GlassTokens.bgDark, width: 1.5),
+    final label = semanticLabel ?? _defaultLabelFor(icon);
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      child: Tooltip(
+        message: label,
+        excludeFromSemantics: true,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Material(
+              color: bg ?? Colors.white.withValues(alpha: 0.11),
+              shape: const CircleBorder(),
+              child: InkWell(
+                onTap: onTap,
+                customBorder: const CircleBorder(),
+                child: SizedBox(
+                  width: size,
+                  height: size,
+                  child: Icon(icon, size: size * 0.48, color: fg ?? Colors.white),
+                ),
               ),
             ),
-          ),
-      ],
+            if (hasDot)
+              Positioned(
+                right: 1,
+                top: 1,
+                child: Container(
+                  width: 10,
+                  height: 10,
+                  decoration: BoxDecoration(
+                    color: dotColor ?? GlassTokens.emerald,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: GlassTokens.bgDark, width: 1.5),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }
