@@ -31,6 +31,7 @@ class _PatunganPageState extends State<PatunganPage> {
     final menuItems = <Map<String, dynamic>>[];
     final itemNameCtrl = TextEditingController();
     final itemAmtCtrl = TextEditingController();
+    String? step2Error;
 
     await showMoneykuSheet<void>(
       context: context,
@@ -40,7 +41,8 @@ class _PatunganPageState extends State<PatunganPage> {
         builder: (ctx, setS) {
           final parsedParts = partsCtrl.text.split(',').map((s) => s.trim()).where((s) => s.isNotEmpty).toList();
           final menuTotal = menuItems.fold<int>(0, (a, m) => a + (m['amount'] as int));
-          final totalVal = menuTotal > 0 ? menuTotal : (int.tryParse(totalCtrl.text) ?? 0);
+          final manualTotal = int.tryParse(totalCtrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+          final totalVal = menuTotal > 0 ? menuTotal : manualTotal;
           final share = (parsedParts.length + 1) > 0 ? totalVal ~/ (parsedParts.length + 1) : totalVal;
 
           return Column(
@@ -141,6 +143,7 @@ class _PatunganPageState extends State<PatunganPage> {
                     ),
                     const SizedBox(width: 6),
                     IconButton.filled(
+                      tooltip: 'Tambah item menu',
                       onPressed: () {
                         final a = int.tryParse(itemAmtCtrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
                         if (itemNameCtrl.text.trim().isNotEmpty && a > 0) {
@@ -148,9 +151,12 @@ class _PatunganPageState extends State<PatunganPage> {
                             menuItems.add({'name': itemNameCtrl.text.trim(), 'amount': a});
                             itemNameCtrl.clear();
                             itemAmtCtrl.clear();
+                            step2Error = null;
                             totalCtrl.text =
                                 menuItems.fold<int>(0, (acc, m) => acc + (m['amount'] as int)).toString();
                           });
+                        } else {
+                          setS(() => step2Error = 'Isi nama menu dan harga lebih dari Rp 0.');
                         }
                       },
                       icon: const Icon(Icons.add_rounded),
@@ -158,6 +164,22 @@ class _PatunganPageState extends State<PatunganPage> {
                   ],
                 ),
                 const SizedBox(height: 10),
+                if (menuItems.isEmpty && manualTotal <= 0)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Text(
+                      'Tambahkan minimal 1 item menu atau isi total tagihan di Langkah 1.',
+                      style: TextStyle(fontSize: 12, color: palette.sheetMute),
+                    ),
+                  ),
+                if (step2Error != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      step2Error!,
+                      style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: palette.negColor),
+                    ),
+                  ),
                 for (final m in menuItems)
                   ListTile(
                     dense: true,
@@ -168,12 +190,29 @@ class _PatunganPageState extends State<PatunganPage> {
                 const SizedBox(height: 12),
                 Row(
                   children: [
-                    Expanded(child: OutlinedButton(onPressed: () => setS(() => step = 1), child: const Text('Kembali'))),
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => setS(() {
+                          step2Error = null;
+                          step = 1;
+                        }),
+                        child: const Text('Kembali'),
+                      ),
+                    ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: FilledButton(
                         style: FilledButton.styleFrom(backgroundColor: palette.accent, foregroundColor: palette.accentOnColor),
-                        onPressed: () => setS(() => step = 3),
+                        onPressed: () {
+                          if (menuItems.isEmpty && manualTotal <= 0) {
+                            setS(() => step2Error = 'Tambahkan minimal 1 item menu atau isi total tagihan > Rp 0.');
+                            return;
+                          }
+                          setS(() {
+                            step2Error = null;
+                            step = 3;
+                          });
+                        },
                         child: const Text('Lanjut', style: TextStyle(fontWeight: FontWeight.w800)),
                       ),
                     ),
