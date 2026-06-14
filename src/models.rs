@@ -209,7 +209,7 @@ pub struct StreakState {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct SavvyMessage {
+pub struct MokuMessage {
     pub id: String,
     pub role: String, // "user" | "assistant"
     pub content: String,
@@ -217,7 +217,7 @@ pub struct SavvyMessage {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct SavvyMemory {
+pub struct MokuMemory {
     pub id: String,
     pub content: String,
     pub created_at: String,
@@ -308,7 +308,7 @@ pub struct UserSettings {
     pub deduct_cc_from_total: bool,
     pub pin_enabled: bool,
     pub pin_code: String,
-    pub savvy_enabled: bool,
+    pub moku_enabled: bool,
     pub balance_hidden: bool,
     #[serde(default = "default_display_mode")]
     pub display_mode: String, // "dua_warna" | "terang" | "gelap"
@@ -345,8 +345,8 @@ pub struct AppDatabase {
     pub fixed_assets: Vec<FixedAsset>,
     pub investments: Vec<Investment>,
     pub streak: StreakState,
-    pub savvy_messages: Vec<SavvyMessage>,
-    pub savvy_memories: Vec<SavvyMemory>,
+    pub moku_messages: Vec<MokuMessage>,
+    pub moku_memories: Vec<MokuMemory>,
     pub couple: CoupleSpace,
     pub business: BusinessOrg,
     pub notifications: Vec<NotificationItem>,

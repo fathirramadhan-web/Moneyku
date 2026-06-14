@@ -72,7 +72,7 @@ flowchart LR
    - `RustBridge` ([`lib/bridge/rust_bridge.dart`](lib/bridge/rust_bridge.dart)) loads `libmoneyku_core.so` (Android) or `moneyku_core.dll` (Windows), calls `moneyku_init` and `moneyku_call`, and releases allocated C strings via `moneyku_free_string`.
 2. **Core Engine & Persistence (`src/`)**
    - [`src/ffi.rs`](src/ffi.rs): Exposes thread-safe C ABI entrypoints (`moneyku_init`, `moneyku_call`, `moneyku_free_string`) backed by `OnceLock<AppState>`.
-   - [`src/actions.rs`](src/actions.rs): Handles unified JSON action dispatch (`get_state`, `create_tx`, `batch_create_tx`, `eval_math`, `toggle_no_spend`, `use_shield`, `set_badge_showcase`, `reset_streak`, `savvy_chat`, `savvy_ocr`, plus wallet, goal, debt, asset, split-bill, couple, and business mutations).
+   - [`src/actions.rs`](src/actions.rs): Handles unified JSON action dispatch (`get_state`, `create_tx`, `batch_create_tx`, `eval_math`, `toggle_no_spend`, `use_shield`, `set_badge_showcase`, `reset_streak`, `moku_chat`, `moku_ocr`, plus wallet, goal, debt, asset, split-bill, couple, and business mutations).
    - [`src/finance.rs`](src/finance.rs): Computes `HealthReport` metrics (score, `A–D` grade, savings rate, daily safe spend, emergency fund coverage, net worth), safe arithmetic expression evaluation, receipt text parsing, and offline **Moku AI** replies.
    - [`src/store.rs`](src/store.rs) & [`src/models.rs`](src/models.rs): Defines serde domain models and atomic local JSON persistence (`moneyku.json`) with seeded sample data.
 
@@ -82,7 +82,7 @@ flowchart LR
 
 ### 1. Transaction Recording (`+` Sheet & Multi-Workspace Sync)
 1. Tapping `+` in the floating dock opens `CatatSheet` with `Expense`, `Income`, and `Transfer` modes.
-2. Amounts can be calculated directly in the built-in arithmetic numpad (`eval_math` in Rust supporting `+`, `-`, `×`, `÷`), entered via multi-line sentence batching, or extracted from receipt text (`savvy_ocr`).
+2. Amounts can be calculated directly in the built-in arithmetic numpad (`eval_math` in Rust supporting `+`, `-`, `×`, `÷`), entered via multi-line sentence batching, or extracted from receipt text (`moku_ocr`).
 3. On `create_tx`:
    - Rust updates source/destination wallet balances atomically.
    - If the recorded transaction is an `expense` on a date previously marked No-Spend, that date is **automatically removed** from `no_spend_dates` to keep records honest.

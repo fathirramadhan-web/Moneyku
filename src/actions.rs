@@ -1,4 +1,4 @@
-use crate::finance::{compute_health_report, eval_math_expr, generate_savvy_reply, parse_receipt_text};
+use crate::finance::{compute_health_report, eval_math_expr, generate_moku_reply, parse_receipt_text};
 use crate::models::*;
 use crate::store::{default_seed, AppState};
 use chrono::Local;
@@ -898,44 +898,44 @@ pub fn dispatch_action(state: &AppState, action: &str, payload: &str) -> Result<
             state.save();
             Ok(json!({ "ok": ok }))
         }
-        "savvy_chat" => {
+        "moku_chat" => {
             let message = val.get("message").and_then(|v| v.as_str()).unwrap_or("").to_string();
             let msg = {
                 let mut db = state.db.write().unwrap();
                 let now = Local::now().format("%Y-%m-%d %H:%M").to_string();
-                db.savvy_messages.push(SavvyMessage {
+                db.moku_messages.push(MokuMessage {
                     id: format!("sm-{}", &Uuid::new_v4().to_string()[..8]),
                     role: "user".into(),
                     content: message.clone(),
                     timestamp: now.clone(),
                 });
-                let reply = generate_savvy_reply(&db, &message);
-                let msg = SavvyMessage {
+                let reply = generate_moku_reply(&db, &message);
+                let msg = MokuMessage {
                     id: format!("sm-{}", &Uuid::new_v4().to_string()[..8]),
                     role: "assistant".into(),
                     content: reply,
                     timestamp: now,
                 };
-                db.savvy_messages.push(msg.clone());
+                db.moku_messages.push(msg.clone());
                 msg
             };
             state.save();
             Ok(serde_json::to_value(msg).unwrap())
         }
-        "savvy_ocr" => {
+        "moku_ocr" => {
             let raw = val.get("raw_text").and_then(|v| v.as_str()).unwrap_or("");
             let today = Local::now().format("%Y-%m-%d").to_string();
             Ok(serde_json::to_value(parse_receipt_text(raw, &today)).unwrap())
         }
         "add_memory" => {
-            let mem = SavvyMemory {
+            let mem = MokuMemory {
                 id: format!("mem-{}", &Uuid::new_v4().to_string()[..8]),
                 content: val.get("content").and_then(|v| v.as_str()).unwrap_or("").to_string(),
                 created_at: Local::now().format("%Y-%m-%d").to_string(),
             };
             {
                 let mut db = state.db.write().unwrap();
-                db.savvy_memories.push(mem.clone());
+                db.moku_memories.push(mem.clone());
             }
             state.save();
             Ok(serde_json::to_value(mem).unwrap())
@@ -944,7 +944,7 @@ pub fn dispatch_action(state: &AppState, action: &str, payload: &str) -> Result<
             let id = val.get("id").and_then(|v| v.as_str()).unwrap_or("");
             {
                 let mut db = state.db.write().unwrap();
-                db.savvy_memories.retain(|m| m.id != id);
+                db.moku_memories.retain(|m| m.id != id);
             }
             state.save();
             Ok(json!({ "ok": true }))

@@ -1,14 +1,14 @@
-﻿import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import '../bridge/rust_bridge.dart';
 import '../models/moneyku_models.dart';
 import '../theme/glass_theme.dart';
 
-class SavvyPage extends StatefulWidget {
+class MokuAiPage extends StatefulWidget {
   final MoneykuStateData data;
   final VoidCallback onBack;
   final VoidCallback onRefresh;
 
-  const SavvyPage({
+  const MokuAiPage({
     super.key,
     required this.data,
     required this.onBack,
@@ -16,10 +16,10 @@ class SavvyPage extends StatefulWidget {
   });
 
   @override
-  State<SavvyPage> createState() => _SavvyPageState();
+  State<MokuAiPage> createState() => _MokuAiPageState();
 }
 
-class _SavvyPageState extends State<SavvyPage> {
+class _MokuAiPageState extends State<MokuAiPage> {
   final _chatCtrl = TextEditingController();
   final _memCtrl = TextEditingController();
 
@@ -56,7 +56,7 @@ class _SavvyPageState extends State<SavvyPage> {
 
   void _sendPrompt(String text) {
     if (text.trim().isEmpty) return;
-    RustBridge.instance.call('savvy_chat', {'message': text.trim()});
+    RustBridge.instance.call('moku_chat', {'message': text.trim()});
     _chatCtrl.clear();
     widget.onRefresh();
   }
@@ -143,7 +143,7 @@ class _SavvyPageState extends State<SavvyPage> {
                 children: [
                   Text('Obrolan Keuangan', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: palette.sheetFg)),
                   const SizedBox(height: 12),
-                  for (final m in widget.data.savvyMessages)
+                  for (final m in widget.data.mokuMessages)
                     Align(
                       alignment: m['role'] == 'user' ? Alignment.centerRight : Alignment.centerLeft,
                       child: Container(
@@ -199,7 +199,7 @@ class _SavvyPageState extends State<SavvyPage> {
                   const SizedBox(height: 16),
                   Text('Memori Moku', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: palette.sheetFg)),
                   const SizedBox(height: 8),
-                  for (final mem in widget.data.savvyMemories)
+                  for (final mem in widget.data.mokuMemories)
                     Container(
                       margin: const EdgeInsets.only(bottom: 8),
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -212,6 +212,7 @@ class _SavvyPageState extends State<SavvyPage> {
                             child: Text(mem['content'].toString(), style: TextStyle(fontSize: 13, color: palette.sheetFg)),
                           ),
                           IconButton(
+                            tooltip: 'Hapus memori',
                             icon: Icon(Icons.close_rounded, size: 18, color: palette.sheetMute),
                             onPressed: () {
                               RustBridge.instance.call('delete_memory', {'id': mem['id']});
@@ -237,6 +238,7 @@ class _SavvyPageState extends State<SavvyPage> {
                       ),
                       const SizedBox(width: 8),
                       IconButton.filled(
+                        tooltip: 'Tambah memori',
                         style: IconButton.styleFrom(backgroundColor: palette.sheetFg, foregroundColor: palette.sheetBg),
                         onPressed: () {
                           if (_memCtrl.text.trim().isNotEmpty) {

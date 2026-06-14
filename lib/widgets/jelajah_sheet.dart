@@ -14,7 +14,7 @@ Future<void> showJelajahSheet({
   final initials = name.trim().isNotEmpty ? name.trim()[0].toUpperCase() : 'M';
   final streak = data.streak['current_streak'] ?? 0;
   final plan = data.settings['plan']?.toString() ?? 'Pro';
-  final stage = data.report.savvyStage;
+  final stage = data.report.mokuStage;
 
   final modeTitle = mode == 'couple'
       ? 'Mode Couple'
@@ -175,7 +175,7 @@ Future<void> showJelajahSheet({
           (Icons.groups_2_outlined, 'Patungan', '/patungan'),
           (Icons.repeat_rounded, 'Rutin & Cicilan', '/subscriptions'),
           (Icons.inventory_2_outlined, 'Aset', '/assets'),
-          (Icons.auto_awesome_rounded, 'Moku AI', '/savvy'),
+          (Icons.auto_awesome_rounded, 'Moku AI', '/moku-ai'),
         ], onNavigate),
 
         const SizedBox(height: 16),

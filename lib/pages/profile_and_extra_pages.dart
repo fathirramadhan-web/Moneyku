@@ -145,7 +145,7 @@ class ProfilePage extends StatelessWidget {
                         children: [
                           Row(
                             children: [
-                              MokuMascotImage(level: rep.savvyLevel, size: 58),
+                              MokuMascotImage(level: rep.mokuLevel, size: 58),
                               const SizedBox(width: 14),
                               Expanded(
                                 child: Column(
@@ -154,7 +154,7 @@ class ProfilePage extends StatelessWidget {
                                     Text('Streak saat ini', style: TextStyle(fontSize: 12, color: palette.heroMute)),
                                     Text('$streak hari',
                                         style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: palette.heroFg)),
-                                    Text('Level ${rep.savvyLevel} · ${rep.savvyStage}',
+                                    Text('Level ${rep.mokuLevel} · ${rep.mokuStage}',
                                         style: TextStyle(fontSize: 12.5, color: palette.heroMute)),
                                   ],
                                 ),

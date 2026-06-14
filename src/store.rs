@@ -147,7 +147,7 @@ pub fn default_seed() -> AppDatabase {
             deduct_cc_from_total: false,
             pin_enabled: false,
             pin_code: "123456".into(),
-            savvy_enabled: true,
+            moku_enabled: true,
             balance_hidden: false,
             display_mode: "dua_warna".into(),
             accent_theme: "mint".into(),
@@ -180,13 +180,13 @@ pub fn default_seed() -> AppDatabase {
             unlocked_badges: vec![],
             showcase: vec![],
         },
-        savvy_messages: vec![SavvyMessage {
+        moku_messages: vec![MokuMessage {
             id: "sm-welcome".into(),
             role: "assistant".into(),
             content: "Halo! Aku Moku AI di Moneyku. Mulai dengan menambahkan dompet dan mencatat transaksi pertamamu.".into(),
             timestamp: today,
         }],
-        savvy_memories: vec![],
+        moku_memories: vec![],
         couple: CoupleSpace {
             id: "cs-1".into(),
             name: "Ruang Couple".into(),

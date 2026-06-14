@@ -19,8 +19,8 @@ pub struct HealthReport {
     pub investment_assets: i64,
     pub fixed_assets_value: i64,
     pub liabilities: i64,
-    pub savvy_level: u32,
-    pub savvy_stage: String,
+    pub moku_level: u32,
+    pub moku_stage: String,
     pub insights: Vec<String>,
 }
 
@@ -121,7 +121,7 @@ fn parse_factor(s: &[u8], pos: &mut usize) -> Result<f64, String> {
     num_str.parse::<f64>().map_err(|_| "Invalid number".into())
 }
 
-pub fn savvy_stage_for_streak(days: u32) -> (u32, &'static str) {
+pub fn moku_stage_for_streak(days: u32) -> (u32, &'static str) {
     match days {
         0..=2 => (1, "Telur Baru"),
         3..=6 => (2, "Mulai Retak"),
@@ -319,7 +319,7 @@ pub fn compute_health_report(
     }
     .to_string();
 
-    let (savvy_level, savvy_stage) = savvy_stage_for_streak(db.streak.current_streak);
+    let (moku_level, moku_stage) = moku_stage_for_streak(db.streak.current_streak);
 
     let mut insights = Vec::new();
     if savings_rate_pct >= 20 {
@@ -365,13 +365,13 @@ pub fn compute_health_report(
         investment_assets,
         fixed_assets_value,
         liabilities,
-        savvy_level,
-        savvy_stage: savvy_stage.to_string(),
+        moku_level,
+        moku_stage: moku_stage.to_string(),
         insights,
     }
 }
 
-pub fn generate_savvy_reply(db: &AppDatabase, question: &str) -> String {
+pub fn generate_moku_reply(db: &AppDatabase, question: &str) -> String {
     let q = question.to_lowercase();
     let ym = chrono::Local::now().format("%Y-%m").to_string();
     let report = compute_health_report(db, &WorkspaceMode::Personal, &ym, 15);

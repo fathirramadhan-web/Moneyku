@@ -337,11 +337,11 @@ class _DonutPainter extends CustomPainter {
   bool shouldRepaint(covariant _DonutPainter old) => old.slices != slices || old.total != total;
 }
 
-class SavvyMascotBadge extends StatelessWidget {
+class MokuMascotBadge extends StatelessWidget {
   final int level;
   final double size;
   final bool aiMode;
-  const SavvyMascotBadge({super.key, required this.level, this.size = 54, this.aiMode = false});
+  const MokuMascotBadge({super.key, required this.level, this.size = 54, this.aiMode = false});
 
   @override
   Widget build(BuildContext context) {

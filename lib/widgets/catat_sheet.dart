@@ -88,8 +88,6 @@ class _CatatSheetState extends State<CatatSheet> {
     return int.tryParse(clean.replaceAll(RegExp(r'[^0-9]'), ''));
   }
 
-  int _evalCurrent() => _evalExprOrNull() ?? 0;
-
   String _formattedDisplay() {
     final hasOp = _expr.contains(RegExp(r'[+\-×÷]'));
     if (hasOp) return _expr;
@@ -274,7 +272,7 @@ class _CatatSheetState extends State<CatatSheet> {
       ),
     );
     if (ok == true && ctrl.text.trim().isNotEmpty) {
-      final parsed = RustBridge.instance.call('savvy_ocr', {'raw_text': ctrl.text});
+      final parsed = RustBridge.instance.call('moku_ocr', {'raw_text': ctrl.text});
       setState(() {
         _txType = 'expense';
         _expr = (parsed['amount'] ?? 0).toString();

@@ -76,7 +76,7 @@ class AppShell extends StatelessWidget {
       ('/subscriptions', Icons.repeat_rounded, 'Rutin & Cicilan'),
       ('/assets', Icons.inventory_2_rounded, 'Aset'),
       ('/streak', Icons.local_fire_department_rounded, 'Streak & Moku'),
-      ('/savvy', Icons.auto_awesome_rounded, 'Moku AI'),
+      ('/moku-ai', Icons.auto_awesome_rounded, 'Moku AI'),
     ];
     if (mode == 'couple') {
       secNav.insertAll(0, [

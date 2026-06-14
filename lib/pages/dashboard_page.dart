@@ -523,7 +523,7 @@ class _DashboardPageState extends State<DashboardPage> {
                     semanticLabel: 'Buka Moku AI',
                     bg: palette.heroSurface,
                     fg: palette.heroFg,
-                    onTap: () => widget.onNavigate('/savvy'),
+                    onTap: () => widget.onNavigate('/moku-ai'),
                   ),
                   const SizedBox(width: 8),
                   MoneykuCircleBtn(
@@ -747,9 +747,9 @@ class _DashboardPageState extends State<DashboardPage> {
                   _carouselCard(
                     palette: palette,
                     title: 'Kekayaan Bersih',
-                    badge: 'Lv.${rep.savvyLevel}',
+                    badge: 'Lv.${rep.mokuLevel}',
                     amount: fmtRp(rep.netWorth, hidden: hidden),
-                    sub: rep.savvyStage,
+                    sub: rep.mokuStage,
                     onTap: () => widget.onNavigate('/assets'),
                   ),
                   const SizedBox(width: 10),
@@ -842,7 +842,7 @@ class _DashboardPageState extends State<DashboardPage> {
                             borderRadius: BorderRadius.circular(16),
                             border: Border.all(color: palette.sheetLine),
                           ),
-                          child: MokuMascotImage(level: rep.savvyLevel, size: 44),
+                          child: MokuMascotImage(level: rep.mokuLevel, size: 44),
                         ),
                         const SizedBox(width: 12),
                         Expanded(

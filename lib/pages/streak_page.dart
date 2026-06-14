@@ -161,7 +161,7 @@ class _StreakPageState extends State<StreakPage> {
     final ymPrefix = '${now.year}-${now.month.toString().padLeft(2, '0')}';
     final monthName = _kMonthsId[now.month - 1];
     final streakDays = (st['current_streak'] as num?)?.toInt() ?? 0;
-    final levelDef = _levelForDays(math.max(streakDays, (rep.savvyLevel - 1) * 3));
+    final levelDef = _levelForDays(math.max(streakDays, (rep.mokuLevel - 1) * 3));
     final currentStageIndex = math.max(0, _kStages.indexWhere((s) => s.key == levelDef.stageKey));
     final nextStage = currentStageIndex + 1 < _kStages.length ? _kStages[currentStageIndex + 1] : null;
     final daysToNext = nextStage != null ? math.max(0, nextStage.minDays - streakDays) : 0;
@@ -716,7 +716,7 @@ class _StreakPageState extends State<StreakPage> {
     final streakDays = (st['current_streak'] as num?)?.toInt() ?? 0;
     final shields = (st['shields_available'] as num?)?.toInt() ?? 0;
 
-    final levelDef = _levelForDays(math.max(streakDays, (rep.savvyLevel - 1) * 3));
+    final levelDef = _levelForDays(math.max(streakDays, (rep.mokuLevel - 1) * 3));
     final currentStageIndex = math.max(0, _kStages.indexWhere((s) => s.key == levelDef.stageKey));
     final nextStage = currentStageIndex + 1 < _kStages.length ? _kStages[currentStageIndex + 1] : null;
     final currStageMin = _kStages[currentStageIndex].minDays;

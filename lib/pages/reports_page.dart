@@ -442,7 +442,7 @@ class _ReportsPageState extends State<ReportsPage> {
                     icon: Icons.auto_awesome_rounded,
                     bg: palette.heroSurface,
                     fg: palette.heroFg,
-                    onTap: () => widget.onNavigate('/savvy'),
+                    onTap: () => widget.onNavigate('/moku-ai'),
                   ),
                 ],
               ),
@@ -660,7 +660,7 @@ class _ReportsPageState extends State<ReportsPage> {
                   children: [
                     Row(
                       children: [
-                        MokuMascotImage(level: rep.savvyLevel, size: 46),
+                        MokuMascotImage(level: rep.mokuLevel, size: 46),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Column(

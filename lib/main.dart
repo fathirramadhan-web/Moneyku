@@ -9,7 +9,7 @@ import 'pages/modes_pages.dart';
 import 'pages/patungan_page.dart';
 import 'pages/profile_and_extra_pages.dart';
 import 'pages/reports_page.dart';
-import 'pages/savvy_page.dart';
+import 'pages/moku_ai_page.dart';
 import 'pages/settings_page.dart';
 import 'pages/streak_page.dart';
 import 'pages/subscriptions_page.dart';
@@ -275,8 +275,8 @@ class _MoneykuAppState extends State<MoneykuApp> {
             }
           },
         );
-      case '/savvy':
-        return SavvyPage(
+      case '/moku-ai':
+        return MokuAiPage(
           data: d,
           onBack: () => _navigate('/dashboard'),
           onRefresh: _refresh,

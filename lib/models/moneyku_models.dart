@@ -282,8 +282,8 @@ class HealthReportModel {
   final int investmentAssets;
   final int fixedAssetsValue;
   final int liabilities;
-  final int savvyLevel;
-  final String savvyStage;
+  final int mokuLevel;
+  final String mokuStage;
   final List<String> insights;
 
   HealthReportModel({
@@ -303,8 +303,8 @@ class HealthReportModel {
     required this.investmentAssets,
     required this.fixedAssetsValue,
     required this.liabilities,
-    required this.savvyLevel,
-    required this.savvyStage,
+    required this.mokuLevel,
+    required this.mokuStage,
     required this.insights,
   });
 
@@ -325,8 +325,8 @@ class HealthReportModel {
         investmentAssets: (j['investment_assets'] as num).toInt(),
         fixedAssetsValue: (j['fixed_assets_value'] as num).toInt(),
         liabilities: (j['liabilities'] as num).toInt(),
-        savvyLevel: (j['savvy_level'] as num).toInt(),
-        savvyStage: j['savvy_stage'] as String,
+        mokuLevel: (j['moku_level'] as num).toInt(),
+        mokuStage: j['moku_stage'] as String,
         insights: List<String>.from(j['insights'] as List? ?? []),
       );
 }
@@ -346,8 +346,8 @@ class MoneykuStateData {
   final List<Map<String, dynamic>> fixedAssets;
   final List<Map<String, dynamic>> investments;
   final Map<String, dynamic> streak;
-  final List<Map<String, dynamic>> savvyMessages;
-  final List<Map<String, dynamic>> savvyMemories;
+  final List<Map<String, dynamic>> mokuMessages;
+  final List<Map<String, dynamic>> mokuMemories;
   final Map<String, dynamic> couple;
   final Map<String, dynamic> business;
   final List<Map<String, dynamic>> notifications;
@@ -370,8 +370,8 @@ class MoneykuStateData {
     required this.fixedAssets,
     required this.investments,
     required this.streak,
-    required this.savvyMessages,
-    required this.savvyMemories,
+    required this.mokuMessages,
+    required this.mokuMemories,
     required this.couple,
     required this.business,
     required this.notifications,
@@ -398,8 +398,8 @@ class MoneykuStateData {
       fixedAssets: List<Map<String, dynamic>>.from(db['fixed_assets'] as List? ?? []),
       investments: List<Map<String, dynamic>>.from(db['investments'] as List? ?? []),
       streak: Map<String, dynamic>.from(db['streak'] as Map),
-      savvyMessages: List<Map<String, dynamic>>.from(db['savvy_messages'] as List? ?? []),
-      savvyMemories: List<Map<String, dynamic>>.from(db['savvy_memories'] as List? ?? []),
+      mokuMessages: List<Map<String, dynamic>>.from(db['moku_messages'] as List? ?? []),
+      mokuMemories: List<Map<String, dynamic>>.from(db['moku_memories'] as List? ?? []),
       couple: Map<String, dynamic>.from(db['couple'] as Map),
       business: Map<String, dynamic>.from(db['business'] as Map),
       notifications: List<Map<String, dynamic>>.from(db['notifications'] as List? ?? []),
