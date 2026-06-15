@@ -4,6 +4,7 @@ import 'package:moneyku/models/moneyku_models.dart';
 import 'package:moneyku/pages/dashboard_page.dart';
 import 'package:moneyku/pages/streak_page.dart';
 import 'package:moneyku/theme/glass_theme.dart';
+import 'package:moneyku/widgets/custom_icons.dart';
 import 'package:moneyku/widgets/glass_charts.dart';
 
 void main() {
@@ -315,5 +316,42 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
     expect(find.text('Belum cukup data'), findsOneWidget);
     expect(find.text('0/15'), findsOneWidget);
+  });
+
+  testWidgets('MoneykuCustomIcon renders custom vector icons for all keys', (tester) async {
+    const keys = [
+      'holiday',
+      'emergency',
+      'home',
+      'gadget',
+      'vehicle',
+      'wedding',
+      'target',
+      'bank',
+      'ewallet',
+      'cash',
+      'credit_card',
+      'food',
+      'coffee',
+      'bills',
+      'shopping',
+      'entertainment',
+      'savings',
+      'salary',
+      'tag',
+      'person',
+    ];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Wrap(
+            children: [
+              for (final k in keys) MoneykuCustomIcon(iconKey: k),
+            ],
+          ),
+        ),
+      ),
+    );
+    expect(find.byType(MoneykuCustomIcon), findsNWidgets(keys.length));
   });
 }

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../bridge/rust_bridge.dart';
 import '../models/moneyku_models.dart';
 import '../theme/glass_theme.dart';
+import '../widgets/custom_icons.dart';
 
 class DebtsPage extends StatefulWidget {
   final MoneykuStateData data;
@@ -392,7 +393,11 @@ class _DebtsPageState extends State<DebtsPage> {
                             children: [
                               CircleAvatar(
                                 backgroundColor: palette.sheetBg,
-                                child: Text(d.personIcon, style: const TextStyle(fontSize: 19)),
+                                child: MoneykuCustomIcon(
+                                  iconKey: d.personIcon,
+                                  size: 20,
+                                  color: palette.accent,
+                                ),
                               ),
                               const SizedBox(width: 12),
                               Expanded(

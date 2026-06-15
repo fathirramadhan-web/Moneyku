@@ -2,6 +2,7 @@
 import '../bridge/rust_bridge.dart';
 import '../models/moneyku_models.dart';
 import '../theme/glass_theme.dart';
+import '../widgets/custom_icons.dart';
 
 class CoupleReviewPage extends StatelessWidget {
   final MoneykuStateData data;
@@ -173,7 +174,11 @@ class CoupleTeamPage extends StatelessWidget {
                         children: [
                           CircleAvatar(
                             backgroundColor: palette.accent.withValues(alpha: 0.2),
-                            child: Text(m['avatar']?.toString() ?? '👤'),
+                            child: MoneykuCustomIcon(
+                              iconKey: m['avatar']?.toString() ?? 'person',
+                              size: 20,
+                              color: palette.accent,
+                            ),
                           ),
                           const SizedBox(width: 12),
                           Expanded(

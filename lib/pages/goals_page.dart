@@ -2,6 +2,7 @@
 import '../bridge/rust_bridge.dart';
 import '../models/moneyku_models.dart';
 import '../theme/glass_theme.dart';
+import '../widgets/custom_icons.dart';
 
 class GoalsPage extends StatelessWidget {
   final MoneykuStateData data;
@@ -18,20 +19,20 @@ class GoalsPage extends StatelessWidget {
   });
 
   static const _goalIcons = [
-    ('🏝️', 'Liburan'),
-    ('🛟', 'Darurat'),
-    ('🏠', 'Rumah'),
-    ('💻', 'Gadget'),
-    ('🚗', 'Kendaraan'),
-    ('💍', 'Nikah'),
-    ('🎯', 'Lainnya'),
+    ('holiday', 'Liburan'),
+    ('emergency', 'Darurat'),
+    ('home', 'Rumah'),
+    ('gadget', 'Gadget'),
+    ('vehicle', 'Kendaraan'),
+    ('wedding', 'Nikah'),
+    ('target', 'Lainnya'),
   ];
 
   Future<void> _openAddGoal(BuildContext context, MoneykuPalette palette) async {
     final nameCtrl = TextEditingController();
     final targetCtrl = TextEditingController();
     final dateCtrl = TextEditingController(text: '2027-12-31');
-    String selIcon = '🎯';
+    String selIcon = 'target';
     bool autoFree = true;
 
     await showMoneykuSheet<void>(
@@ -58,7 +59,16 @@ class GoalsPage extends StatelessWidget {
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(color: active ? palette.accent : Colors.transparent, width: 2),
                     ),
-                    child: Center(child: Text(item.$1, style: const TextStyle(fontSize: 22))),
+                    child: Center(
+                      child: Tooltip(
+                        message: item.$2,
+                        child: MoneykuCustomIcon(
+                          iconKey: item.$1,
+                          size: 24,
+                          color: active ? palette.accent : palette.sheetFg,
+                        ),
+                      ),
+                    ),
                   ),
                 );
               }).toList(),
@@ -389,7 +399,21 @@ class GoalsPage extends StatelessWidget {
                             children: [
                               Row(
                                 children: [
-                                  Text(g.icon, style: const TextStyle(fontSize: 26)),
+                                  Container(
+                                    width: 42,
+                                    height: 42,
+                                    decoration: BoxDecoration(
+                                      color: palette.sheetBg,
+                                      borderRadius: BorderRadius.circular(13),
+                                    ),
+                                    child: Center(
+                                      child: MoneykuCustomIcon(
+                                        iconKey: g.icon,
+                                        size: 24,
+                                        color: parseHexColor(g.color),
+                                      ),
+                                    ),
+                                  ),
                                   const SizedBox(width: 10),
                                   Expanded(
                                     child: Column(
