@@ -102,7 +102,17 @@ pub fn insert_transaction_inner(db: &mut AppDatabase, req: CreateTxReq) -> Trans
 
     db.transactions.insert(0, tx.clone());
     db.streak.xp += 15;
+    revoke_no_spend_if_personal_expense(db, &tx);
     tx
+}
+
+fn revoke_no_spend_if_personal_expense(db: &mut AppDatabase, tx: &Transaction) {
+    if tx.tx_type == "expense"
+        && tx.mode == WorkspaceMode::Personal
+        && tx.approval_status == "approved"
+    {
+        db.streak.no_spend_dates.retain(|d| d != &tx.date);
+    }
 }
 
 pub fn build_csv(db: &AppDatabase) -> String {
@@ -168,14 +178,7 @@ pub fn dispatch_action(state: &AppState, action: &str, payload: &str) -> Result<
             let req: CreateTxReq = serde_json::from_value(val).map_err(|e| e.to_string())?;
             let tx = {
                 let mut db = state.db.write().unwrap();
-                let created = insert_transaction_inner(&mut db, req);
-                if created.tx_type == "expense"
-                    && created.mode == WorkspaceMode::Personal
-                    && created.approval_status == "approved"
-                {
-                    db.streak.no_spend_dates.retain(|d| d != &created.date);
-                }
-                created
+                insert_transaction_inner(&mut db, req)
             };
             state.save();
             Ok(serde_json::to_value(tx).unwrap())
@@ -259,6 +262,7 @@ pub fn dispatch_action(state: &AppState, action: &str, payload: &str) -> Result<
                             _ => {}
                         }
                     }
+                    revoke_no_spend_if_personal_expense(&mut db, &updated);
                 }
             }
             state.save();
@@ -362,6 +366,7 @@ pub fn dispatch_action(state: &AppState, action: &str, payload: &str) -> Result<
                             "income" => apply_wallet_delta(&mut db.wallets, &tx.wallet_id, tx.amount),
                             _ => {}
                         }
+                        revoke_no_spend_if_personal_expense(&mut db, &tx);
                     }
                 }
             }

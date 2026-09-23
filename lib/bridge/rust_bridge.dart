@@ -25,7 +25,7 @@ class RustBridge {
   _FreeDart? _freeFn;
   bool _initialized = false;
 
-  Future<void> init() async {
+  Future<void> init({String? dataDirOverride}) async {
     if (_initialized) return;
 
     _lib = _openLibrary();
@@ -33,7 +33,7 @@ class RustBridge {
     _callFn = _lib!.lookupFunction<_CallNative, _CallDart>('moneyku_call');
     _freeFn = _lib!.lookupFunction<_FreeNative, _FreeDart>('moneyku_free_string');
 
-    final dataDir = await _resolveDataDir();
+    final dataDir = dataDirOverride ?? await _resolveDataDir();
     final cDir = dataDir.toNativeUtf8();
     try {
       _initFn!(cDir);
