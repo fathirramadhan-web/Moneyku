@@ -109,5 +109,53 @@ void main() {
         reason: 'update_tx changing transaction to approved Personal expense must revoke no_spend_dates',
       );
     });
+
+    testWidgets('E2E-04.2: Budgets scope by active month and separate expense vs income tabs', (tester) async {
+      final now = DateTime.now();
+      final ym1 = '${now.year}-${now.month.toString().padLeft(2, '0')}';
+      final nextMonthDt = DateTime(now.year, now.month + 1, 1);
+      final ym2 = '${nextMonthDt.year}-${nextMonthDt.month.toString().padLeft(2, '0')}';
+
+      RustBridge.instance.call('upsert_budget', {
+        'category_id': 'cat-food',
+        'amount': 1500000,
+        'month': now.month,
+        'year': now.year,
+        'group': 'needs',
+        'mode': 'personal',
+      });
+      RustBridge.instance.call('copy_prev_budgets', {
+        'month': nextMonthDt.month,
+        'year': nextMonthDt.year,
+        'mode': 'personal',
+      });
+      RustBridge.instance.call('upsert_budget', {
+        'category_id': 'cat-salary',
+        'amount': 10000000,
+        'month': now.month,
+        'year': now.year,
+        'group': 'income',
+        'mode': 'personal',
+      });
+
+      final state1 = RustBridge.instance.call('get_state', {'mode': 'personal', 'ym': ym1});
+      expect(state1['report']['total_budget'], 1500000);
+
+      final state2 = RustBridge.instance.call('get_state', {'mode': 'personal', 'ym': ym2});
+      expect(state2['report']['total_budget'], 3000000);
+
+      // Verify Anggaran UI separates expense vs income budgets (navigate via Dashboard Pengeluaran card)
+      await pumpApp(tester);
+      await tester.tap(find.textContaining('Pengeluaran ').first);
+      await pumpUi(tester, 200);
+
+      expect(find.text('Makan & Minum'), findsOneWidget);
+      expect(find.text('Rp 1.500.000'), findsWidgets);
+
+      await tester.tap(find.text('Pemasukan').last);
+      await pumpUi(tester, 200);
+      expect(find.text('Gaji'), findsOneWidget);
+      expect(find.text('Makan & Minum'), findsNothing);
+    });
   });
 }

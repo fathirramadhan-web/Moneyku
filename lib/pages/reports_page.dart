@@ -291,19 +291,20 @@ class _ReportsPageState extends State<ReportsPage> {
               padding: const EdgeInsets.symmetric(vertical: 15),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
             ),
-            onPressed: () {
-              final parts = widget.ym.split('-');
-              RustBridge.instance.call('upsert_budget', {
-                'category_id': cat.id,
-                'amount': int.tryParse(ctrl.text) ?? 0,
-                'month': int.parse(parts[1]),
-                'year': int.parse(parts[0]),
-                'group': cat.budgetGroup,
-                'mode': widget.mode,
-              });
-              widget.onRefresh();
-              Navigator.pop(ctx);
-            },
+              onPressed: () {
+                final parts = widget.ym.split('-');
+                final amt = int.tryParse(ctrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+                RustBridge.instance.call('upsert_budget', {
+                  'category_id': cat.id,
+                  'amount': amt,
+                  'month': int.parse(parts[1]),
+                  'year': int.parse(parts[0]),
+                  'group': cat.budgetGroup,
+                  'mode': widget.mode,
+                });
+                widget.onRefresh();
+                Navigator.pop(ctx);
+              },
             child: const Text('Simpan Anggaran', style: TextStyle(fontWeight: FontWeight.w800)),
           ),
         ],
@@ -934,10 +935,13 @@ class _ReportsPageState extends State<ReportsPage> {
     final m = int.parse(parts[1]);
     final rep = widget.data.report;
     final cats = widget.data.categories.where((c) => c.txType == _budgetTab && c.parentId == null).toList();
+    final catIds = cats.map((c) => c.id).toSet();
     final txs = widget.data.transactions
         .where((t) => t.mode == widget.mode && t.txType == _budgetTab && t.date.startsWith(widget.ym))
         .toList();
-    final budgets = widget.data.budgets.where((b) => b.mode == widget.mode && b.month == m && b.year == y).toList();
+    final budgets = widget.data.budgets
+        .where((b) => b.mode == widget.mode && b.month == m && b.year == y && catIds.contains(b.categoryId))
+        .toList();
     final totalBudget = budgets.fold<int>(0, (a, b) => a + b.amount);
     final spent = txs.fold<int>(0, (a, t) => a + t.amount);
     final pct = totalBudget > 0 ? spent / totalBudget : 0.0;
@@ -971,20 +975,28 @@ class _ReportsPageState extends State<ReportsPage> {
                 ],
               ),
               const SizedBox(height: 14),
-              Text('Aman dibelanjakan per hari', style: TextStyle(fontSize: 13.5, color: palette.heroMute)),
+              Text(
+                _budgetTab == 'income' ? 'Target pemasukan bulan ini' : 'Aman dibelanjakan per hari',
+                style: TextStyle(fontSize: 13.5, color: palette.heroMute),
+              ),
               const SizedBox(height: 4),
-              Text(fmtRp(rep.dailySafeSpend, hidden: hidden),
-                  style: TextStyle(fontSize: 32, fontWeight: FontWeight.w800, color: palette.heroFg)),
+              Text(
+                fmtRp(_budgetTab == 'income' ? totalBudget : rep.dailySafeSpend, hidden: hidden),
+                style: TextStyle(fontSize: 32, fontWeight: FontWeight.w800, color: palette.heroFg),
+              ),
               const SizedBox(height: 12),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('${fmtRp(spent, hidden: hidden)} terpakai', style: TextStyle(fontSize: 12.5, color: palette.heroMute)),
+                  Text(
+                    '${fmtRp(spent, hidden: hidden)} ${_budgetTab == 'income' ? 'terkumpul' : 'terpakai'}',
+                    style: TextStyle(fontSize: 12.5, color: palette.heroMute),
+                  ),
                   Text(fmtRp(totalBudget, hidden: hidden), style: TextStyle(fontSize: 12.5, color: palette.heroMute)),
                 ],
               ),
               const SizedBox(height: 6),
-              GlassProgressBar(progress: pct, over: pct > 1.0, color: palette.accent),
+              GlassProgressBar(progress: pct, over: _budgetTab == 'expense' && pct > 1.0, color: palette.accent),
             ],
           ),
         ),
@@ -1044,8 +1056,10 @@ class _ReportsPageState extends State<ReportsPage> {
                     children: [
                       Icon(Icons.sell_outlined, size: 36, color: GlassTokens.amber),
                       const SizedBox(height: 8),
-                      Text('Belum ada anggaran bulan ini',
-                          style: TextStyle(fontWeight: FontWeight.w800, color: palette.sheetFg)),
+                      Text(
+                        _budgetTab == 'income' ? 'Belum ada target pemasukan' : 'Belum ada anggaran bulan ini',
+                        style: TextStyle(fontWeight: FontWeight.w800, color: palette.sheetFg),
+                      ),
                       const SizedBox(height: 10),
                       FilledButton(
                         style: FilledButton.styleFrom(
@@ -1054,10 +1068,17 @@ class _ReportsPageState extends State<ReportsPage> {
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
                         ),
                         onPressed: () {
-                          RustBridge.instance.call('copy_prev_budgets', {'month': m, 'year': y, 'mode': widget.mode});
-                          widget.onRefresh();
+                          if (_budgetTab == 'income') {
+                            _openAddBudgetPicker(palette, cats, budgets);
+                          } else {
+                            RustBridge.instance.call('copy_prev_budgets', {'month': m, 'year': y, 'mode': widget.mode});
+                            widget.onRefresh();
+                          }
                         },
-                        child: const Text('Terapkan Default', style: TextStyle(fontWeight: FontWeight.w800)),
+                        child: Text(
+                          _budgetTab == 'income' ? 'Atur Target Pemasukan' : 'Terapkan Default',
+                          style: const TextStyle(fontWeight: FontWeight.w800),
+                        ),
                       ),
                     ],
                   ),

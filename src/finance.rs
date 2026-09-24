@@ -222,10 +222,24 @@ pub fn compute_health_report(
         }
     }
 
+    let mut ym_parts = ym.split('-');
+    let active_year = ym_parts.next().and_then(|s| s.parse::<i32>().ok());
+    let active_month = ym_parts.next().and_then(|s| s.parse::<u32>().ok());
+
     let total_budget: i64 = db
         .budgets
         .iter()
-        .filter(|b| &b.mode == mode)
+        .filter(|b| {
+            &b.mode == mode
+                && active_year.is_none_or(|y| b.year == y)
+                && active_month.is_none_or(|m| b.month == m)
+                && b.group != "income"
+                && db
+                    .categories
+                    .iter()
+                    .find(|c| c.id == b.category_id)
+                    .is_none_or(|c| c.tx_type == "expense")
+        })
         .map(|b| b.amount)
         .sum();
 
