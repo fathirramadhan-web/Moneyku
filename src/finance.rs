@@ -394,6 +394,7 @@ pub fn generate_moku_reply(db: &AppDatabase, question: &str) -> String {
         let mut by_cat: std::collections::HashMap<String, i64> = std::collections::HashMap::new();
         for tx in &db.transactions {
             if tx.mode == WorkspaceMode::Personal
+                && tx.approval_status == "approved"
                 && tx.tx_type == "expense"
                 && tx.date.starts_with(&ym)
             {

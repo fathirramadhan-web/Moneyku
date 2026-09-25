@@ -47,8 +47,12 @@ class _TransactionsPageState extends State<TransactionsPage> {
             '${t.description} ${t.notes}'.toLowerCase().contains(_search.toLowerCase()))
         .toList();
 
-    final totalIn = list.where((t) => t.txType == 'income').fold<int>(0, (a, t) => a + t.amount);
-    final totalOut = list.where((t) => t.txType == 'expense').fold<int>(0, (a, t) => a + t.amount);
+    final totalIn = list
+        .where((t) => t.approvalStatus == 'approved' && t.txType == 'income')
+        .fold<int>(0, (a, t) => a + t.amount);
+    final totalOut = list
+        .where((t) => t.approvalStatus == 'approved' && t.txType == 'expense')
+        .fold<int>(0, (a, t) => a + t.amount);
 
     return MoneykuHeroBackdrop(
       palette: palette,

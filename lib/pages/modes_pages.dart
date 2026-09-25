@@ -339,7 +339,9 @@ class BusinessPrivePage extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = MoneykuPalette.fromSettings(data.settings);
     final hidden = data.settings['balance_hidden'] == true;
-    final prives = data.transactions.where((t) => t.mode == 'business' && t.isPrive).toList();
+    final prives = data.transactions
+        .where((t) => t.mode == 'business' && t.isPrive && t.approvalStatus == 'approved')
+        .toList();
     final total = prives.fold<int>(0, (a, t) => a + t.amount);
 
     return MoneykuHeroBackdrop(

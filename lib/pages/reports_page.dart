@@ -594,10 +594,18 @@ class _ReportsPageState extends State<ReportsPage> {
     for (int i = 5; i >= 0; i--) {
       final targetYm = shiftYm(widget.ym, -i);
       final inc = widget.data.transactions
-          .where((t) => t.mode == widget.mode && t.txType == 'income' && t.date.startsWith(targetYm))
+          .where((t) =>
+              t.mode == widget.mode &&
+              t.approvalStatus == 'approved' &&
+              t.txType == 'income' &&
+              t.date.startsWith(targetYm))
           .fold<int>(0, (a, t) => a + t.amount);
       final exp = widget.data.transactions
-          .where((t) => t.mode == widget.mode && t.txType == 'expense' && t.date.startsWith(targetYm))
+          .where((t) =>
+              t.mode == widget.mode &&
+              t.approvalStatus == 'approved' &&
+              t.txType == 'expense' &&
+              t.date.startsWith(targetYm))
           .fold<int>(0, (a, t) => a + t.amount);
       series.add(CashflowSeriesPoint(ymShortLabel(targetYm), inc, exp, isCurrent: i == 0));
     }
@@ -838,10 +846,18 @@ class _ReportsPageState extends State<ReportsPage> {
     for (int i = 11; i >= 0; i--) {
       final targetYm = shiftYm(widget.ym, -i);
       final inc = widget.data.transactions
-          .where((t) => t.mode == widget.mode && t.txType == 'income' && t.date.startsWith(targetYm))
+          .where((t) =>
+              t.mode == widget.mode &&
+              t.approvalStatus == 'approved' &&
+              t.txType == 'income' &&
+              t.date.startsWith(targetYm))
           .fold<int>(0, (a, t) => a + t.amount);
       final exp = widget.data.transactions
-          .where((t) => t.mode == widget.mode && t.txType == 'expense' && t.date.startsWith(targetYm))
+          .where((t) =>
+              t.mode == widget.mode &&
+              t.approvalStatus == 'approved' &&
+              t.txType == 'expense' &&
+              t.date.startsWith(targetYm))
           .fold<int>(0, (a, t) => a + t.amount);
       series12.add(CashflowSeriesPoint(ymShortLabel(targetYm), inc, exp, isCurrent: i == 0));
     }
@@ -937,7 +953,11 @@ class _ReportsPageState extends State<ReportsPage> {
     final cats = widget.data.categories.where((c) => c.txType == _budgetTab && c.parentId == null).toList();
     final catIds = cats.map((c) => c.id).toSet();
     final txs = widget.data.transactions
-        .where((t) => t.mode == widget.mode && t.txType == _budgetTab && t.date.startsWith(widget.ym))
+        .where((t) =>
+            t.mode == widget.mode &&
+            t.approvalStatus == 'approved' &&
+            t.txType == _budgetTab &&
+            t.date.startsWith(widget.ym))
         .toList();
     final budgets = widget.data.budgets
         .where((b) => b.mode == widget.mode && b.month == m && b.year == y && catIds.contains(b.categoryId))
@@ -1149,7 +1169,7 @@ class _ReportsPageState extends State<ReportsPage> {
     final daySpend = <int, int>{};
     final dayInc = <int, int>{};
     for (final t in widget.data.transactions) {
-      if (t.mode == widget.mode && t.date.startsWith(widget.ym)) {
+      if (t.mode == widget.mode && t.approvalStatus == 'approved' && t.date.startsWith(widget.ym)) {
         final d = int.tryParse(t.date.substring(8, 10));
         if (d != null) {
           if (t.txType == 'expense') daySpend[d] = (daySpend[d] ?? 0) + t.amount;
@@ -1166,7 +1186,9 @@ class _ReportsPageState extends State<ReportsPage> {
         : null;
     final selDayTxs = selDateStr == null
         ? <TransactionItem>[]
-        : widget.data.transactions.where((t) => t.mode == widget.mode && t.date == selDateStr).toList();
+        : widget.data.transactions
+            .where((t) => t.mode == widget.mode && t.approvalStatus == 'approved' && t.date == selDateStr)
+            .toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

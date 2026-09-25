@@ -157,5 +157,88 @@ void main() {
       expect(find.text('Gaji'), findsOneWidget);
       expect(find.text('Makan & Minum'), findsNothing);
     });
+
+    testWidgets('E2E-03 & E2E-10: Exclude pending/rejected txs from totals & include transfer adminFee in wallet monthOut', (tester) async {
+      final w1 = RustBridge.instance.call('create_wallet', {
+        'name': 'BCA Utama',
+        'kind': 'bank',
+        'balance': 2000000,
+        'mode': 'personal',
+      });
+      final w2 = RustBridge.instance.call('create_wallet', {
+        'name': 'GoPay',
+        'kind': 'ewallet',
+        'balance': 500000,
+        'mode': 'personal',
+      });
+      final today = DateTime.now().toIso8601String().substring(0, 10);
+
+      // Approved transfer 300k + admin 2.5k => wallet monthOut should be Rp 302.500
+      RustBridge.instance.call('create_tx', {
+        'tx_type': 'transfer',
+        'amount': 300000,
+        'admin_fee': 2500,
+        'date': today,
+        'description': 'Topup GoPay',
+        'wallet_id': w1['id'],
+        'to_wallet_id': w2['id'],
+        'mode': 'personal',
+      });
+
+      // Rejected expense in personal mode shouldn't count in totals or budgets
+      final badTx = RustBridge.instance.call('create_tx', {
+        'tx_type': 'expense',
+        'amount': 400000,
+        'date': today,
+        'description': 'Ditolak Admin',
+        'category_id': 'cat-food',
+        'wallet_id': w1['id'],
+        'mode': 'personal',
+      });
+      RustBridge.instance.call('reject_tx', {'id': badTx['id']});
+
+      // Check WalletsPage monthOut includes adminFee (302.500) and excludes rejected (400.000)
+      await pumpApp(tester);
+      await tester.tap(find.byTooltip('Dompet'));
+      await pumpUi(tester, 200);
+      expect(find.text('-Rp 302.500'), findsOneWidget);
+
+      // Check TransactionsPage excludes rejected 400k from header total Pengeluaran and shows Ditolak badge
+      await tester.tap(find.text('Lihat semua'));
+      await pumpUi(tester, 200);
+      expect(find.text('-Rp 0'), findsOneWidget);
+      expect(find.text('Ditolak'), findsOneWidget);
+
+      // Pending transfer in couple mode shouldn't touch wallet until approve_tx
+      final cw1 = RustBridge.instance.call('create_wallet', {
+        'name': 'Couple A',
+        'kind': 'bank',
+        'balance': 1000000,
+        'mode': 'couple',
+      });
+      final cw2 = RustBridge.instance.call('create_wallet', {
+        'name': 'Couple B',
+        'kind': 'ewallet',
+        'balance': 200000,
+        'mode': 'couple',
+      });
+      final ptx = RustBridge.instance.call('create_tx', {
+        'tx_type': 'transfer',
+        'amount': 250000,
+        'admin_fee': 2500,
+        'date': today,
+        'description': 'Transfer Pending',
+        'wallet_id': cw1['id'],
+        'to_wallet_id': cw2['id'],
+        'mode': 'couple',
+        'approval_status': 'pending',
+      });
+      var cState = RustBridge.instance.call('get_state', {'mode': 'couple'});
+      expect((cState['db']['wallets'] as List).firstWhere((w) => w['id'] == cw1['id'])['balance'], 1000000);
+      RustBridge.instance.call('approve_tx', {'id': ptx['id']});
+      cState = RustBridge.instance.call('get_state', {'mode': 'couple'});
+      expect((cState['db']['wallets'] as List).firstWhere((w) => w['id'] == cw1['id'])['balance'], 747500);
+      expect((cState['db']['wallets'] as List).firstWhere((w) => w['id'] == cw2['id'])['balance'], 450000);
+    });
   });
 }

@@ -20,21 +20,25 @@ pub fn apply_wallet_delta(wallets: &mut [Wallet], wallet_id: &str, delta: i64) {
     }
 }
 
+fn apply_tx_wallet_effect(wallets: &mut [Wallet], tx: &Transaction, sign: i64) {
+    match tx.tx_type.as_str() {
+        "expense" => apply_wallet_delta(wallets, &tx.wallet_id, -tx.amount * sign),
+        "income" => apply_wallet_delta(wallets, &tx.wallet_id, tx.amount * sign),
+        "transfer" => {
+            apply_wallet_delta(wallets, &tx.wallet_id, -(tx.amount + tx.admin_fee) * sign);
+            if let Some(ref to_id) = tx.to_wallet_id {
+                apply_wallet_delta(wallets, to_id, tx.amount * sign);
+            }
+        }
+        _ => {}
+    }
+}
+
 fn delete_tx_inner(db: &mut AppDatabase, id: &str) {
     if let Some(pos) = db.transactions.iter().position(|t| t.id == id) {
         let tx = db.transactions.remove(pos);
         if tx.approval_status == "approved" {
-            match tx.tx_type.as_str() {
-                "expense" => apply_wallet_delta(&mut db.wallets, &tx.wallet_id, tx.amount),
-                "income" => apply_wallet_delta(&mut db.wallets, &tx.wallet_id, -tx.amount),
-                "transfer" => {
-                    apply_wallet_delta(&mut db.wallets, &tx.wallet_id, tx.amount + tx.admin_fee);
-                    if let Some(ref to_id) = tx.to_wallet_id {
-                        apply_wallet_delta(&mut db.wallets, to_id, -tx.amount);
-                    }
-                }
-                _ => {}
-            }
+            apply_tx_wallet_effect(&mut db.wallets, &tx, -1);
         }
     }
 }
@@ -53,6 +57,8 @@ pub struct CreateTxReq {
     pub notes: Option<String>,
     pub mode: Option<WorkspaceMode>,
     pub is_prive: Option<bool>,
+    #[serde(default)]
+    pub approval_status: Option<String>,
 }
 
 pub fn insert_transaction_inner(db: &mut AppDatabase, req: CreateTxReq) -> Transaction {
@@ -65,18 +71,10 @@ pub fn insert_transaction_inner(db: &mut AppDatabase, req: CreateTxReq) -> Trans
         .unwrap_or_else(|| Local::now().format("%H:%M").to_string());
     let mode = req.mode.unwrap_or(WorkspaceMode::Personal);
     let admin_fee = req.admin_fee.unwrap_or(0);
-
-    match req.tx_type.as_str() {
-        "expense" => apply_wallet_delta(&mut db.wallets, &req.wallet_id, -req.amount),
-        "income" => apply_wallet_delta(&mut db.wallets, &req.wallet_id, req.amount),
-        "transfer" => {
-            apply_wallet_delta(&mut db.wallets, &req.wallet_id, -(req.amount + admin_fee));
-            if let Some(ref to_id) = req.to_wallet_id {
-                apply_wallet_delta(&mut db.wallets, to_id, req.amount);
-            }
-        }
-        _ => {}
-    }
+    let approval_status = req
+        .approval_status
+        .filter(|s| s == "pending" || s == "rejected" || s == "approved")
+        .unwrap_or_else(|| "approved".into());
 
     let tx = Transaction {
         id,
@@ -94,14 +92,18 @@ pub fn insert_transaction_inner(db: &mut AppDatabase, req: CreateTxReq) -> Trans
         admin_fee,
         notes: req.notes.unwrap_or_default(),
         mode,
-        approval_status: "approved".into(),
+        approval_status,
         submitted_by: db.settings.full_name.clone(),
         is_prive: req.is_prive.unwrap_or(false),
         split_id: None,
     };
 
+    if tx.approval_status == "approved" {
+        apply_tx_wallet_effect(&mut db.wallets, &tx, 1);
+        db.streak.xp += 15;
+    }
+
     db.transactions.insert(0, tx.clone());
-    db.streak.xp += 15;
     revoke_no_spend_if_personal_expense(db, &tx);
     tx
 }
@@ -214,17 +216,7 @@ pub fn dispatch_action(state: &AppState, action: &str, payload: &str) -> Result<
                 if let Some(pos) = db.transactions.iter().position(|t| t.id == id) {
                     let old = db.transactions[pos].clone();
                     if old.approval_status == "approved" {
-                        match old.tx_type.as_str() {
-                            "expense" => apply_wallet_delta(&mut db.wallets, &old.wallet_id, old.amount),
-                            "income" => apply_wallet_delta(&mut db.wallets, &old.wallet_id, -old.amount),
-                            "transfer" => {
-                                apply_wallet_delta(&mut db.wallets, &old.wallet_id, old.amount + old.admin_fee);
-                                if let Some(ref to_id) = old.to_wallet_id {
-                                    apply_wallet_delta(&mut db.wallets, to_id, -old.amount);
-                                }
-                            }
-                            _ => {}
-                        }
+                        apply_tx_wallet_effect(&mut db.wallets, &old, -1);
                     }
                     let tx = &mut db.transactions[pos];
                     if let Some(v) = val.get("tx_type").and_then(|x| x.as_str()) {
@@ -250,17 +242,7 @@ pub fn dispatch_action(state: &AppState, action: &str, payload: &str) -> Result<
                     }
                     let updated = tx.clone();
                     if updated.approval_status == "approved" {
-                        match updated.tx_type.as_str() {
-                            "expense" => apply_wallet_delta(&mut db.wallets, &updated.wallet_id, -updated.amount),
-                            "income" => apply_wallet_delta(&mut db.wallets, &updated.wallet_id, updated.amount),
-                            "transfer" => {
-                                apply_wallet_delta(&mut db.wallets, &updated.wallet_id, -(updated.amount + updated.admin_fee));
-                                if let Some(ref to_id) = updated.to_wallet_id {
-                                    apply_wallet_delta(&mut db.wallets, to_id, updated.amount);
-                                }
-                            }
-                            _ => {}
-                        }
+                        apply_tx_wallet_effect(&mut db.wallets, &updated, 1);
                     }
                     revoke_no_spend_if_personal_expense(&mut db, &updated);
                 }
@@ -344,6 +326,7 @@ pub fn dispatch_action(state: &AppState, action: &str, payload: &str) -> Result<
                                 notes: Some("Batch kalimat".into()),
                                 mode: Some(mode.clone()),
                                 is_prive: None,
+                                approval_status: None,
                             },
                         );
                         created.push(tx);
@@ -361,11 +344,8 @@ pub fn dispatch_action(state: &AppState, action: &str, payload: &str) -> Result<
                     if db.transactions[idx].approval_status == "pending" {
                         db.transactions[idx].approval_status = "approved".into();
                         let tx = db.transactions[idx].clone();
-                        match tx.tx_type.as_str() {
-                            "expense" => apply_wallet_delta(&mut db.wallets, &tx.wallet_id, -tx.amount),
-                            "income" => apply_wallet_delta(&mut db.wallets, &tx.wallet_id, tx.amount),
-                            _ => {}
-                        }
+                        apply_tx_wallet_effect(&mut db.wallets, &tx, 1);
+                        db.streak.xp += 15;
                         revoke_no_spend_if_personal_expense(&mut db, &tx);
                     }
                 }
@@ -377,8 +357,12 @@ pub fn dispatch_action(state: &AppState, action: &str, payload: &str) -> Result<
             let id = val.get("id").and_then(|v| v.as_str()).unwrap_or("");
             {
                 let mut db = state.db.write().unwrap();
-                if let Some(tx) = db.transactions.iter_mut().find(|t| t.id == id) {
-                    tx.approval_status = "rejected".into();
+                if let Some(idx) = db.transactions.iter().position(|t| t.id == id) {
+                    if db.transactions[idx].approval_status == "approved" {
+                        let tx = db.transactions[idx].clone();
+                        apply_tx_wallet_effect(&mut db.wallets, &tx, -1);
+                    }
+                    db.transactions[idx].approval_status = "rejected".into();
                 }
             }
             state.save();
@@ -1125,6 +1109,7 @@ mod tests {
                 notes: None,
                 mode: Some(WorkspaceMode::Personal),
                 is_prive: None,
+                approval_status: None,
             },
         );
         let after = db.wallets.iter().find(|w| w.id == "w-cash").unwrap().balance;
@@ -1151,6 +1136,7 @@ mod tests {
                 notes: None,
                 mode: Some(WorkspaceMode::Personal),
                 is_prive: None,
+                approval_status: None,
             },
         );
         let rep = compute_health_report(&db, &WorkspaceMode::Personal, &ym, 15);

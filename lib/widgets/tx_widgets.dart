@@ -115,6 +115,24 @@ class TransactionRowTile extends StatelessWidget {
                   fmtSignedRp(tx.amount, tx.txType, hidden: hidden),
                   style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: amtColor),
                 ),
+                if (tx.approvalStatus != 'approved')
+                  Container(
+                    margin: const EdgeInsets.only(top: 2),
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                    decoration: BoxDecoration(
+                      color: (tx.approvalStatus == 'rejected' ? GlassTokens.neg : GlassTokens.amber)
+                          .withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      tx.approvalStatus == 'rejected' ? 'Ditolak' : 'Pending',
+                      style: TextStyle(
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w700,
+                        color: tx.approvalStatus == 'rejected' ? GlassTokens.neg : GlassTokens.amber,
+                      ),
+                    ),
+                  ),
                 if (tx.isPrive)
                   Container(
                     margin: const EdgeInsets.only(top: 2),

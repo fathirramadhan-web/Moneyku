@@ -521,19 +521,25 @@ class _WalletsPageState extends State<WalletsPage> {
     final wTxs = selected == null
         ? <TransactionItem>[]
         : widget.data.transactions
-            .where((t) => t.walletId == selected.id || t.toWalletId == selected.id)
+            .where((t) => t.approvalStatus == 'approved' && (t.walletId == selected.id || t.toWalletId == selected.id))
             .toList();
 
     final monthIn = selected == null
         ? 0
         : wTxs
-            .where((t) => t.date.startsWith(ymNow) && (t.txType == 'income' || t.toWalletId == selected.id))
+            .where((t) =>
+                t.date.startsWith(ymNow) &&
+                ((t.txType == 'income' && t.walletId == selected.id) ||
+                    (t.txType == 'transfer' && t.toWalletId == selected.id)))
             .fold<int>(0, (a, t) => a + t.amount);
     final monthOut = selected == null
         ? 0
         : wTxs
-            .where((t) => t.date.startsWith(ymNow) && (t.txType == 'expense' || (t.txType == 'transfer' && t.walletId == selected.id)))
-            .fold<int>(0, (a, t) => a + t.amount);
+            .where((t) =>
+                t.date.startsWith(ymNow) &&
+                ((t.txType == 'expense' && t.walletId == selected.id) ||
+                    (t.txType == 'transfer' && t.walletId == selected.id)))
+            .fold<int>(0, (a, t) => a + t.amount + (t.txType == 'transfer' ? t.adminFee : 0));
 
     return MoneykuHeroBackdrop(
       palette: palette,
