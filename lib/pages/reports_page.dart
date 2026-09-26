@@ -39,6 +39,7 @@ class _ReportsPageState extends State<ReportsPage> {
   String _budgetTab = 'expense';
   DateTimeRange? _customRange;
   int? _selectedCalDay;
+  int? _pendingCalDay;
   late TextEditingController _noteCtrl;
 
   @override
@@ -56,7 +57,8 @@ class _ReportsPageState extends State<ReportsPage> {
     }
     if (oldWidget.ym != widget.ym) {
       _loadNote();
-      _selectedCalDay = null;
+      _selectedCalDay = _pendingCalDay;
+      _pendingCalDay = null;
     }
   }
 
@@ -632,15 +634,27 @@ class _ReportsPageState extends State<ReportsPage> {
                 labelColor: palette.heroMute,
               ),
               const SizedBox(height: 10),
-              Row(
+              Wrap(
+                spacing: 14,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Container(width: 8, height: 8, decoration: BoxDecoration(shape: BoxShape.circle, color: palette.heroFg)),
-                  const SizedBox(width: 6),
-                  Text('Pemasukan (${fmtRp(periodIn, hidden: hidden)})', style: TextStyle(fontSize: 11.5, color: palette.heroMute)),
-                  const SizedBox(width: 14),
-                  Container(width: 8, height: 8, decoration: BoxDecoration(shape: BoxShape.circle, color: palette.accent)),
-                  const SizedBox(width: 6),
-                  Text('Pengeluaran (${fmtRp(periodOut, hidden: hidden)})', style: TextStyle(fontSize: 11.5, color: palette.heroMute)),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(width: 8, height: 8, decoration: BoxDecoration(shape: BoxShape.circle, color: palette.heroFg)),
+                      const SizedBox(width: 6),
+                      Text('Pemasukan (${fmtRp(periodIn, hidden: hidden)})', style: TextStyle(fontSize: 11.5, color: palette.heroMute)),
+                    ],
+                  ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(width: 8, height: 8, decoration: BoxDecoration(shape: BoxShape.circle, color: palette.accent)),
+                      const SizedBox(width: 6),
+                      Text('Pengeluaran (${fmtRp(periodOut, hidden: hidden)})', style: TextStyle(fontSize: 11.5, color: palette.heroMute)),
+                    ],
+                  ),
                 ],
               ),
             ],
@@ -655,8 +669,12 @@ class _ReportsPageState extends State<ReportsPage> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('Ringkasan ${_periodShortTag()}',
-                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: palette.sheetFg)),
+                  Flexible(
+                    child: Text('Ringkasan ${_periodShortTag()}',
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: palette.sheetFg)),
+                  ),
+                  const SizedBox(width: 8),
                   Text('${txs.length} transaksi', style: TextStyle(fontSize: 13, color: palette.sheetMute)),
                 ],
               ),
@@ -1178,7 +1196,12 @@ class _ReportsPageState extends State<ReportsPage> {
       }
     }
 
-    final dueRecurrings = widget.data.recurrings.where((r) => r['mode'] == widget.mode && r['is_active'] == true).toList();
+    final dueRecurrings = widget.data.recurrings
+        .where((r) =>
+            r['mode'] == widget.mode &&
+            r['is_active'] == true &&
+            (r['tx_type']?.toString() ?? 'expense') == 'expense')
+        .toList();
     final dueTotal = dueRecurrings.fold<int>(0, (a, r) => a + (r['amount'] as num).toInt());
 
     final selDateStr = _selectedCalDay != null
@@ -1207,13 +1230,27 @@ class _ReportsPageState extends State<ReportsPage> {
                     size: 36,
                     onTap: () => widget.onShiftYm(-1),
                   ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                    decoration: BoxDecoration(color: palette.heroSurface, borderRadius: BorderRadius.circular(999)),
-                    child: Text(ymLabel(widget.ym), style: TextStyle(fontWeight: FontWeight.w700, color: palette.heroFg)),
+                  Flexible(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      decoration: BoxDecoration(color: palette.heroSurface, borderRadius: BorderRadius.circular(999)),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(ymLabel(widget.ym), style: TextStyle(fontWeight: FontWeight.w700, color: palette.heroFg)),
+                      ),
+                    ),
                   ),
                   TextButton(
-                    onPressed: () => setState(() => _selectedCalDay = DateTime.now().day),
+                    onPressed: () {
+                      final now = DateTime.now();
+                      final delta = (now.year - y) * 12 + (now.month - m);
+                      if (delta != 0) {
+                        _pendingCalDay = now.day;
+                        widget.onShiftYm(delta);
+                      } else {
+                        setState(() => _selectedCalDay = now.day);
+                      }
+                    },
                     child: Text('Hari ini', style: TextStyle(color: palette.heroFg, fontWeight: FontWeight.w700)),
                   ),
                   MoneykuCircleBtn(
@@ -1290,15 +1327,27 @@ class _ReportsPageState extends State<ReportsPage> {
                 },
               ),
               const SizedBox(height: 10),
-              Row(
+              Wrap(
+                spacing: 16,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Container(width: 8, height: 8, decoration: BoxDecoration(shape: BoxShape.circle, color: palette.accent)),
-                  const SizedBox(width: 6),
-                  Text('intensitas pengeluaran', style: TextStyle(fontSize: 12, color: palette.heroMute)),
-                  const SizedBox(width: 16),
-                  Container(width: 8, height: 8, decoration: const BoxDecoration(shape: BoxShape.circle, color: GlassTokens.neg)),
-                  const SizedBox(width: 6),
-                  Text('tagihan', style: TextStyle(fontSize: 12, color: palette.heroMute)),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(width: 8, height: 8, decoration: BoxDecoration(shape: BoxShape.circle, color: palette.accent)),
+                      const SizedBox(width: 6),
+                      Text('intensitas pengeluaran', style: TextStyle(fontSize: 12, color: palette.heroMute)),
+                    ],
+                  ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(width: 8, height: 8, decoration: const BoxDecoration(shape: BoxShape.circle, color: GlassTokens.neg)),
+                      const SizedBox(width: 6),
+                      Text('tagihan', style: TextStyle(fontSize: 12, color: palette.heroMute)),
+                    ],
+                  ),
                 ],
               ),
             ],
@@ -1314,7 +1363,13 @@ class _ReportsPageState extends State<ReportsPage> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('Transaksi $selDateStr', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: palette.sheetFg)),
+                    Expanded(
+                      child: Text(
+                        'Transaksi $selDateStr',
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: palette.sheetFg),
+                      ),
+                    ),
                     TextButton.icon(
                       onPressed: () => widget.onOpenCatatForDate(selDateStr),
                       icon: const Icon(Icons.add_rounded, size: 17),
@@ -1347,7 +1402,14 @@ class _ReportsPageState extends State<ReportsPage> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('Jatuh tempo bulan ini', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: palette.sheetFg)),
+                  Expanded(
+                    child: Text(
+                      'Jatuh tempo bulan ini',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: palette.sheetFg),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
                   Text(fmtRp(dueTotal, hidden: hidden), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: palette.sheetFg)),
                 ],
               ),
@@ -1363,13 +1425,16 @@ class _ReportsPageState extends State<ReportsPage> {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(r['name'].toString(), style: TextStyle(fontWeight: FontWeight.w700, color: palette.sheetFg)),
-                            Text('Jatuh tempo ${r['next_date']}', style: TextStyle(fontSize: 12, color: palette.sheetMute)),
-                          ],
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(r['name'].toString(), overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w700, color: palette.sheetFg)),
+                              Text('Jatuh tempo ${r['next_date']}', overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: palette.sheetMute)),
+                            ],
+                          ),
                         ),
+                        const SizedBox(width: 8),
                         Text(fmtRp((r['amount'] as num).toInt(), hidden: hidden),
                             style: TextStyle(fontWeight: FontWeight.w800, color: palette.negColor)),
                       ],

@@ -240,5 +240,55 @@ void main() {
       expect((cState['db']['wallets'] as List).firstWhere((w) => w['id'] == cw1['id'])['balance'], 747500);
       expect((cState['db']['wallets'] as List).firstWhere((w) => w['id'] == cw2['id'])['balance'], 450000);
     });
+
+    testWidgets('E2E-04.3: Calendar Hari ini returns to current month and excludes income recurrings from bills due', (tester) async {
+      final now = DateTime.now();
+      final curYm = '${now.year}-${now.month.toString().padLeft(2, '0')}';
+      final dayStr = now.day.toString().padLeft(2, '0');
+      final today = '$curYm-$dayStr';
+
+      // Create an active income recurring and an active expense recurring
+      RustBridge.instance.call('create_recurring', {
+        'name': 'Gaji Bulanan',
+        'amount': 10000000,
+        'tx_type': 'income',
+        'frequency': 'monthly',
+        'next_date': today,
+        'mode': 'personal',
+      });
+      RustBridge.instance.call('create_recurring', {
+        'name': 'Tagihan Internet',
+        'amount': 350000,
+        'tx_type': 'expense',
+        'frequency': 'monthly',
+        'next_date': today,
+        'mode': 'personal',
+      });
+
+      await pumpApp(tester);
+      await tester.tap(find.byTooltip('Laporan'));
+      await pumpUi(tester, 200);
+      await tester.drag(find.text('Kategori'), const Offset(-260, 0));
+      await pumpUi(tester, 150);
+      await tester.tap(find.text('Kalender'));
+      await pumpUi(tester, 200);
+
+      // Bills due total should only sum expense recurrings (Rp 350.000, NOT Rp 10.350.000)
+      expect(find.text('Rp 350.000'), findsWidgets);
+      expect(find.text('Rp 10.350.000'), findsNothing);
+      expect(find.text('Gaji Bulanan'), findsNothing);
+
+      // Shift to next month, then tap Hari ini -> must jump back to current month AND select today
+      final nextMonthDt = DateTime(now.year, now.month + 1, 1);
+      final nextYm = '${nextMonthDt.year}-${nextMonthDt.month.toString().padLeft(2, '0')}';
+      await tester.tap(find.byIcon(Icons.chevron_right_rounded).first);
+      await pumpUi(tester, 200);
+
+      await tester.tap(find.text('Hari ini'));
+      await pumpUi(tester, 200);
+
+      expect(find.text('Transaksi $today'), findsOneWidget);
+      expect(find.text('Transaksi $nextYm-$dayStr'), findsNothing);
+    });
   });
 }
