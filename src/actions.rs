@@ -117,10 +117,29 @@ fn revoke_no_spend_if_personal_expense(db: &mut AppDatabase, tx: &Transaction) {
     }
 }
 
-pub fn build_csv(db: &AppDatabase) -> String {
+fn csv_cell(raw: &str) -> String {
+    let clean = raw.replace("\r\n", " ").replace(['\r', '\n'], " ");
+    if clean.contains(',') || clean.contains('"') {
+        format!("\"{}\"", clean.replace('"', "\"\""))
+    } else {
+        clean
+    }
+}
+
+pub fn build_csv_with_options(
+    db: &AppDatabase,
+    scope: &str,
+    negative_expense: bool,
+    mode: Option<WorkspaceMode>,
+) -> String {
     let mut csv =
         String::from("Tanggal,Waktu,Mode,Tipe,Deskripsi,Kategori,Dompet,Nominal,Catatan\n");
     for tx in &db.transactions {
+        if let Some(m) = &mode {
+            if &tx.mode != m {
+                continue;
+            }
+        }
         let cat_name = tx
             .category_id
             .as_ref()
@@ -133,20 +152,122 @@ pub fn build_csv(db: &AppDatabase) -> String {
             .find(|w| w.id == tx.wallet_id)
             .map(|w| w.name.as_str())
             .unwrap_or("-");
+        let nominal = if negative_expense && tx.tx_type == "expense" {
+            -tx.amount
+        } else {
+            tx.amount
+        };
         csv.push_str(&format!(
             "{},{},{:?},{},{},{},{},{},{}\n",
-            tx.date,
-            tx.time,
+            csv_cell(&tx.date),
+            csv_cell(&tx.time),
             tx.mode,
-            tx.tx_type,
-            tx.description.replace(',', " "),
-            cat_name.replace(',', " "),
-            wallet_name.replace(',', " "),
-            tx.amount,
-            tx.notes.replace(',', " ")
+            csv_cell(&tx.tx_type),
+            csv_cell(&tx.description),
+            csv_cell(cat_name),
+            csv_cell(wallet_name),
+            nominal,
+            csv_cell(&tx.notes)
         ));
     }
+
+    if scope == "all" {
+        csv.push_str("\n[Dompet]\nID,Nama,Mode,Jenis,Saldo,MataUang\n");
+        for w in &db.wallets {
+            if let Some(m) = &mode {
+                if &w.mode != m {
+                    continue;
+                }
+            }
+            csv.push_str(&format!(
+                "{},{},{:?},{:?},{},{}\n",
+                csv_cell(&w.id),
+                csv_cell(&w.name),
+                w.mode,
+                w.kind,
+                w.balance,
+                csv_cell(&w.currency)
+            ));
+        }
+
+        csv.push_str("\n[Kategori]\nID,Nama,Tipe,Grup\n");
+        for c in &db.categories {
+            csv.push_str(&format!(
+                "{},{},{},{}\n",
+                csv_cell(&c.id),
+                csv_cell(&c.name),
+                csv_cell(&c.tx_type),
+                csv_cell(&c.budget_group)
+            ));
+        }
+
+        csv.push_str("\n[Anggaran]\nID,Mode,Kategori,Bulan,Tahun,Nominal\n");
+        for b in &db.budgets {
+            if let Some(m) = &mode {
+                if &b.mode != m {
+                    continue;
+                }
+            }
+            let cname = db
+                .categories
+                .iter()
+                .find(|c| c.id == b.category_id)
+                .map(|c| c.name.as_str())
+                .unwrap_or(b.category_id.as_str());
+            csv.push_str(&format!(
+                "{},{:?},{},{},{},{}\n",
+                csv_cell(&b.id),
+                b.mode,
+                csv_cell(cname),
+                b.month,
+                b.year,
+                b.amount
+            ));
+        }
+
+        csv.push_str("\n[Target]\nID,Mode,Nama,Terkumpul,Target,Tenggat\n");
+        for g in &db.goals {
+            if let Some(m) = &mode {
+                if &g.mode != m {
+                    continue;
+                }
+            }
+            csv.push_str(&format!(
+                "{},{:?},{},{},{},{}\n",
+                csv_cell(&g.id),
+                g.mode,
+                csv_cell(&g.name),
+                g.current_amount,
+                g.target_amount,
+                csv_cell(&g.deadline)
+            ));
+        }
+
+        csv.push_str("\n[Hutang]\nID,Mode,Tipe,Pihak,Total,Sisa,Lunas\n");
+        for d in &db.debts {
+            if let Some(m) = &mode {
+                if &d.mode != m {
+                    continue;
+                }
+            }
+            csv.push_str(&format!(
+                "{},{:?},{},{},{},{},{}\n",
+                csv_cell(&d.id),
+                d.mode,
+                csv_cell(&d.debt_type),
+                csv_cell(&d.person_name),
+                d.amount,
+                d.remaining_amount,
+                d.is_paid
+            ));
+        }
+    }
+
     csv
+}
+
+pub fn build_csv(db: &AppDatabase) -> String {
+    build_csv_with_options(db, "all", true, None)
 }
 
 /// Unified JSON command dispatcher used by the Flutter FFI bridge and tests.
@@ -979,8 +1100,14 @@ pub fn dispatch_action(state: &AppState, action: &str, payload: &str) -> Result<
             Ok(json!({ "ok": true }))
         }
         "export_csv" => {
+            let scope = val.get("scope").and_then(|v| v.as_str()).unwrap_or("tx");
+            let negative_expense = val
+                .get("negative_expense")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(true);
+            let mode = val.get("mode").and_then(|v| v.as_str()).map(|s| parse_mode(Some(s)));
             let db = state.db.read().unwrap().clone();
-            Ok(json!({ "csv": build_csv(&db) }))
+            Ok(json!({ "csv": build_csv_with_options(&db, scope, negative_expense, mode) }))
         }
         "create_ticket" => {
             let ticket = SupportTicket {

@@ -151,7 +151,11 @@ class _ReportsPageState extends State<ReportsPage> {
               ),
               onPressed: () async {
                 final messenger = ScaffoldMessenger.of(context);
-                final res = RustBridge.instance.call('export_csv');
+                final res = RustBridge.instance.call('export_csv', {
+                  'scope': scope,
+                  'negative_expense': negativeExpense,
+                  'mode': widget.mode,
+                });
                 final csv = res['csv']?.toString() ?? '';
                 await Clipboard.setData(ClipboardData(text: csv));
                 if (ctx.mounted) {

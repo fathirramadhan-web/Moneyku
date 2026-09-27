@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:moneyku/bridge/rust_bridge.dart';
@@ -289,6 +290,78 @@ void main() {
 
       expect(find.text('Transaksi $today'), findsOneWidget);
       expect(find.text('Transaksi $nextYm-$dayStr'), findsNothing);
+    });
+
+    testWidgets('E2E-04.4: export_csv respects scope, negative_expense, mode and sanitizes commas/quotes/newlines', (tester) async {
+      final w = RustBridge.instance.call('create_wallet', {
+        'name': 'BCA, Utama',
+        'kind': 'bank',
+        'balance': 1000000,
+        'mode': 'personal',
+      });
+      final today = DateTime.now().toIso8601String().substring(0, 10);
+      RustBridge.instance.call('create_tx', {
+        'tx_type': 'expense',
+        'amount': 50000,
+        'date': today,
+        'description': 'Beli "Kopi", Susu',
+        'notes': "Baris 1\nBaris 2",
+        'category_id': 'cat-food',
+        'wallet_id': w['id'],
+        'mode': 'personal',
+      });
+
+      // Verify Rust options directly: negative_expense=true vs false, scope='tx' vs 'all', RFC escaping
+      final csvNeg = RustBridge.instance.call('export_csv', {
+        'scope': 'tx',
+        'negative_expense': true,
+        'mode': 'personal',
+      })['csv'] as String;
+      final linesNeg = csvNeg.trim().split('\n');
+      expect(linesNeg.length, 2, reason: 'Newlines in notes must not break CSV row count');
+      expect(linesNeg[1], contains(',-50000,'));
+      expect(linesNeg[1], contains('"Beli ""Kopi"", Susu"'));
+      expect(linesNeg[1], contains('"BCA, Utama"'));
+      expect(csvNeg.contains('[Dompet]'), false);
+
+      final csvAllPos = RustBridge.instance.call('export_csv', {
+        'scope': 'all',
+        'negative_expense': false,
+        'mode': 'personal',
+      })['csv'] as String;
+      expect(csvAllPos, contains(',50000,'));
+      expect(csvAllPos, contains('[Dompet]'));
+      expect(csvAllPos, contains('"BCA, Utama"'));
+
+      // Verify UI Ekspor Data modal passes Transaksi Saja + positive 50.000
+      String? copiedCsv;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copiedCsv = (call.arguments as Map)['text'] as String?;
+        }
+        return null;
+      });
+      addTearDown(() {
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null);
+      });
+
+      await pumpApp(tester);
+      await tester.tap(find.byTooltip('Laporan'));
+      await pumpUi(tester, 200);
+      await tester.tap(find.byIcon(Icons.download_rounded));
+      await pumpUi(tester, 200);
+
+      await tester.tap(find.text('Transaksi Saja'));
+      await pumpUi(tester, 100);
+      await tester.tap(find.text('50.000'));
+      await pumpUi(tester, 100);
+      await tester.tap(find.text('Ekspor & Salin CSV'));
+      await pumpUi(tester, 250);
+
+      expect(copiedCsv, isNotNull);
+      expect(copiedCsv!, contains(',50000,'));
+      expect(copiedCsv!.contains(',-50000,'), false);
+      expect(copiedCsv!.contains('[Dompet]'), false);
     });
   });
 }
