@@ -24,6 +24,10 @@ class SubscriptionsPage extends StatefulWidget {
 class _SubscriptionsPageState extends State<SubscriptionsPage> {
   String _tab = 'all';
 
+  int _parseAmount(String raw) => int.tryParse(raw.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+
+  List<WalletItem> _modeWallets() => widget.data.wallets.where((w) => w.mode == widget.mode).toList();
+
   Future<void> _openAddChoice(MoneykuPalette palette) async {
     await showMoneykuSheet<void>(
       context: context,
@@ -32,8 +36,10 @@ class _SubscriptionsPageState extends State<SubscriptionsPage> {
       builder: (ctx) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            decoration: BoxDecoration(color: palette.sheetCard, borderRadius: BorderRadius.circular(20)),
+          Material(
+            color: palette.sheetCard,
+            borderRadius: BorderRadius.circular(20),
+            clipBehavior: Clip.antiAlias,
             child: Column(
               children: [
                 _choiceTile(palette, Icons.repeat_rounded, 'Rutin', 'Langganan, tagihan, gaji', () {
@@ -70,7 +76,10 @@ class _SubscriptionsPageState extends State<SubscriptionsPage> {
   Future<void> _openAddRecurring(MoneykuPalette palette, String defaultType) async {
     final nameCtrl = TextEditingController();
     final amtCtrl = TextEditingController();
+    final wallets = _modeWallets();
+    String? walletId = wallets.isNotEmpty ? wallets.first.id : null;
     String txType = defaultType;
+    String? err;
     await showMoneykuSheet<void>(
       context: context,
       palette: palette,
@@ -107,6 +116,25 @@ class _SubscriptionsPageState extends State<SubscriptionsPage> {
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
               ),
             ),
+            if (wallets.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  for (final w in wallets)
+                    ChoiceChip(
+                      label: Text(w.name),
+                      selected: walletId == w.id,
+                      onSelected: (_) => setS(() => walletId = w.id),
+                    ),
+                ],
+              ),
+            ],
+            if (err != null) ...[
+              const SizedBox(height: 8),
+              Text(err!, style: const TextStyle(color: GlassTokens.neg, fontSize: 12.5, fontWeight: FontWeight.w600)),
+            ],
             const SizedBox(height: 14),
             FilledButton(
               style: FilledButton.styleFrom(
@@ -116,13 +144,19 @@ class _SubscriptionsPageState extends State<SubscriptionsPage> {
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
               ),
               onPressed: () {
-                if (nameCtrl.text.trim().isEmpty) return;
+                final name = nameCtrl.text.trim();
+                final amt = _parseAmount(amtCtrl.text);
+                if (name.isEmpty || amt <= 0) {
+                  setS(() => err = 'Isi nama dan nominal lebih dari Rp 0');
+                  return;
+                }
                 RustBridge.instance.call('create_recurring', {
-                  'name': nameCtrl.text.trim(),
-                  'amount': int.tryParse(amtCtrl.text) ?? 0,
+                  'name': name,
+                  'amount': amt,
                   'tx_type': txType,
                   'frequency': 'monthly',
                   'next_date': DateTime.now().toIso8601String().substring(0, 10),
+                  'wallet_id': ?walletId,
                   'mode': widget.mode,
                 });
                 widget.onRefresh();
@@ -140,68 +174,101 @@ class _SubscriptionsPageState extends State<SubscriptionsPage> {
     final nameCtrl = TextEditingController();
     final amtCtrl = TextEditingController();
     final monCtrl = TextEditingController(text: '12');
+    final wallets = _modeWallets();
+    final preferred = wallets.where((w) => w.kind == 'credit_card').firstOrNull ?? wallets.firstOrNull;
+    String? walletId = preferred?.id;
+    String? err;
     await showMoneykuSheet<void>(
       context: context,
       palette: palette,
       title: 'Cicilan Kartu Kredit',
-      builder: (ctx) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          TextField(
-            controller: nameCtrl,
-            style: TextStyle(color: palette.sheetFg),
-            decoration: InputDecoration(
-              labelText: 'Nama Barang / Tagihan',
-              filled: true,
-              fillColor: palette.sheetCard,
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextField(
+              controller: nameCtrl,
+              style: TextStyle(color: palette.sheetFg),
+              decoration: InputDecoration(
+                labelText: 'Nama Barang / Tagihan',
+                filled: true,
+                fillColor: palette.sheetCard,
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+              ),
             ),
-          ),
-          const SizedBox(height: 10),
-          TextField(
-            controller: amtCtrl,
-            keyboardType: TextInputType.number,
-            style: TextStyle(color: palette.sheetFg),
-            decoration: InputDecoration(
-              labelText: 'Total Pokok (Rp)',
-              filled: true,
-              fillColor: palette.sheetCard,
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+            const SizedBox(height: 10),
+            TextField(
+              controller: amtCtrl,
+              keyboardType: TextInputType.number,
+              style: TextStyle(color: palette.sheetFg),
+              decoration: InputDecoration(
+                labelText: 'Total Pokok (Rp)',
+                filled: true,
+                fillColor: palette.sheetCard,
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+              ),
             ),
-          ),
-          const SizedBox(height: 10),
-          TextField(
-            controller: monCtrl,
-            keyboardType: TextInputType.number,
-            style: TextStyle(color: palette.sheetFg),
-            decoration: InputDecoration(
-              labelText: 'Tenor (bulan)',
-              filled: true,
-              fillColor: palette.sheetCard,
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+            const SizedBox(height: 10),
+            TextField(
+              controller: monCtrl,
+              keyboardType: TextInputType.number,
+              style: TextStyle(color: palette.sheetFg),
+              decoration: InputDecoration(
+                labelText: 'Tenor (bulan)',
+                filled: true,
+                fillColor: palette.sheetCard,
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+              ),
             ),
-          ),
-          const SizedBox(height: 14),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: palette.accent,
-              foregroundColor: palette.accentOnColor,
-              padding: const EdgeInsets.symmetric(vertical: 15),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+            if (wallets.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  for (final w in wallets)
+                    ChoiceChip(
+                      label: Text(w.name),
+                      selected: walletId == w.id,
+                      onSelected: (_) => setS(() => walletId = w.id),
+                    ),
+                ],
+              ),
+            ],
+            if (err != null) ...[
+              const SizedBox(height: 8),
+              Text(err!, style: const TextStyle(color: GlassTokens.neg, fontSize: 12.5, fontWeight: FontWeight.w600)),
+            ],
+            const SizedBox(height: 14),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: palette.accent,
+                foregroundColor: palette.accentOnColor,
+                padding: const EdgeInsets.symmetric(vertical: 15),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+              ),
+              onPressed: () {
+                final name = nameCtrl.text.trim();
+                final amt = _parseAmount(amtCtrl.text);
+                final months = _parseAmount(monCtrl.text);
+                if (name.isEmpty || amt <= 0 || months <= 0) {
+                  setS(() => err = 'Isi nama, total pokok, dan tenor lebih dari 0');
+                  return;
+                }
+                RustBridge.instance.call('create_installment', {
+                  'name': name,
+                  'total_amount': amt,
+                  'total_months': months,
+                  'wallet_id': ?walletId,
+                  'mode': widget.mode,
+                });
+                widget.onRefresh();
+                Navigator.pop(ctx);
+              },
+              child: const Text('Simpan Cicilan', style: TextStyle(fontWeight: FontWeight.w800)),
             ),
-            onPressed: () {
-              if (nameCtrl.text.trim().isEmpty) return;
-              RustBridge.instance.call('create_installment', {
-                'name': nameCtrl.text.trim(),
-                'total_amount': int.tryParse(amtCtrl.text) ?? 0,
-                'total_months': int.tryParse(monCtrl.text) ?? 12,
-              });
-              widget.onRefresh();
-              Navigator.pop(ctx);
-            },
-            child: const Text('Simpan Cicilan', style: TextStyle(fontWeight: FontWeight.w800)),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -306,10 +373,16 @@ class _SubscriptionsPageState extends State<SubscriptionsPage> {
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
                 ),
                 onPressed: () {
+                  final name = nameCtrl.text.trim();
+                  if (name.isEmpty || totalRepay <= 0) return;
+                  final wallets = _modeWallets();
+                  final preferred = wallets.firstOrNull;
                   RustBridge.instance.call('create_installment', {
-                    'name': nameCtrl.text.trim(),
+                    'name': name,
                     'total_amount': totalRepay,
                     'total_months': m,
+                    'wallet_id': ?preferred?.id,
+                    'mode': widget.mode,
                   });
                   widget.onRefresh();
                   Navigator.pop(ctx);
@@ -328,12 +401,20 @@ class _SubscriptionsPageState extends State<SubscriptionsPage> {
     final palette = MoneykuPalette.fromSettings(widget.data.settings);
     final hidden = widget.data.settings['balance_hidden'] == true;
     final recs = widget.data.recurrings.where((r) => r['mode'] == widget.mode).toList();
-    final insts = widget.data.installments;
+    final insts = widget.data.installments
+        .where((i) => (i['mode']?.toString() ?? 'personal') == widget.mode)
+        .toList();
+    final activeInsts = insts.where((i) {
+      final paid = (i['paid_months'] as num?)?.toInt() ?? 0;
+      final totalM = (i['total_months'] as num?)?.toInt() ?? 1;
+      return i['status'] != 'completed' && paid < totalM;
+    }).toList();
 
     final outMonthly = recs
-        .where((r) => r['is_active'] == true && r['tx_type'] == 'expense')
-        .fold<int>(0, (a, r) => a + (r['amount'] as num).toInt());
-    final activeCount = recs.where((r) => r['is_active'] == true).length + insts.length;
+            .where((r) => r['is_active'] == true && r['tx_type'] == 'expense')
+            .fold<int>(0, (a, r) => a + (r['amount'] as num).toInt()) +
+        activeInsts.fold<int>(0, (a, i) => a + (i['monthly_amount'] as num).toInt());
+    final activeCount = recs.where((r) => r['is_active'] == true).length + activeInsts.length;
 
     final shownRecs = recs.where((r) {
       if (_tab == 'income') return r['tx_type'] == 'income';
@@ -504,8 +585,12 @@ class _SubscriptionsPageState extends State<SubscriptionsPage> {
                               Row(
                                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                 children: [
-                                  Text(inst['name'].toString(),
-                                      style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: palette.sheetFg)),
+                                  Expanded(
+                                    child: Text(inst['name'].toString(),
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: palette.sheetFg)),
+                                  ),
+                                  const SizedBox(width: 8),
                                   Text('$paid / $totalM bln', style: TextStyle(fontWeight: FontWeight.w700, color: palette.sheetMute)),
                                 ],
                               ),
@@ -515,9 +600,13 @@ class _SubscriptionsPageState extends State<SubscriptionsPage> {
                               Row(
                                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                 children: [
-                                  Text('${fmtRp((inst['monthly_amount'] as num).toInt(), hidden: hidden)}/bln',
-                                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: palette.sheetFg)),
-                                  if (paid < totalM)
+                                  Expanded(
+                                    child: Text('${fmtRp((inst['monthly_amount'] as num).toInt(), hidden: hidden)}/bln',
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: palette.sheetFg)),
+                                  ),
+                                  if (paid < totalM) ...[
+                                    const SizedBox(width: 8),
                                     FilledButton(
                                       style: FilledButton.styleFrom(
                                         backgroundColor: palette.accent,
@@ -531,6 +620,7 @@ class _SubscriptionsPageState extends State<SubscriptionsPage> {
                                       },
                                       child: const Text('Bayar Bulan Ini', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
                                     ),
+                                  ],
                                 ],
                               ),
                             ],

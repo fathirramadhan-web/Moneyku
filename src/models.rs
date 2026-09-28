@@ -1,8 +1,9 @@
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum WorkspaceMode {
+    #[default]
     Personal,
     Couple,
     Business,
@@ -169,6 +170,8 @@ pub struct Installment {
     pub start_date: String,
     pub wallet_id: String,
     pub status: String, // "active" | "completed"
+    #[serde(default)]
+    pub mode: WorkspaceMode,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

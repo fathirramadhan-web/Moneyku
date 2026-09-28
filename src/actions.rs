@@ -827,22 +827,49 @@ pub fn dispatch_action(state: &AppState, action: &str, payload: &str) -> Result<
             Ok(json!({ "ok": true }))
         }
         "create_recurring" => {
-            let r = Recurring {
-                id: format!("rec-{}", &Uuid::new_v4().to_string()[..8]),
-                name: val.get("name").and_then(|v| v.as_str()).unwrap_or("Tagihan").to_string(),
-                amount: val.get("amount").and_then(|v| v.as_i64()).unwrap_or(0),
-                tx_type: val.get("tx_type").and_then(|v| v.as_str()).unwrap_or("expense").to_string(),
-                frequency: val.get("frequency").and_then(|v| v.as_str()).unwrap_or("monthly").to_string(),
-                next_date: val.get("next_date").and_then(|v| v.as_str()).unwrap_or("2026-12-25").to_string(),
-                category_id: "cat-bills".into(),
-                wallet_id: "w-bca".into(),
-                is_active: true,
-                mode: parse_mode(val.get("mode").and_then(|v| v.as_str())),
-            };
-            {
-                let mut db = state.db.write().unwrap();
-                db.recurrings.push(r.clone());
+            let mode = parse_mode(val.get("mode").and_then(|v| v.as_str()));
+            let name = val
+                .get("name")
+                .and_then(|v| v.as_str())
+                .map(|s| s.trim())
+                .filter(|s| !s.is_empty())
+                .ok_or_else(|| "Nama rutin tidak boleh kosong".to_string())?
+                .to_string();
+            let amount = val.get("amount").and_then(|v| v.as_i64()).unwrap_or(0);
+            if amount <= 0 {
+                return Err("Nominal rutin harus lebih dari 0".into());
             }
+            let r = {
+                let mut db = state.db.write().unwrap();
+                let requested_wallet = val
+                    .get("wallet_id")
+                    .and_then(|v| v.as_str())
+                    .map(|s| s.trim())
+                    .filter(|s| !s.is_empty());
+                let wallet_id = requested_wallet
+                    .map(|s| s.to_string())
+                    .or_else(|| {
+                        db.wallets
+                            .iter()
+                            .find(|w| w.mode == mode)
+                            .map(|w| w.id.clone())
+                    })
+                    .unwrap_or_else(|| "w-bca".into());
+                let rec = Recurring {
+                    id: format!("rec-{}", &Uuid::new_v4().to_string()[..8]),
+                    name,
+                    amount,
+                    tx_type: val.get("tx_type").and_then(|v| v.as_str()).unwrap_or("expense").to_string(),
+                    frequency: val.get("frequency").and_then(|v| v.as_str()).unwrap_or("monthly").to_string(),
+                    next_date: val.get("next_date").and_then(|v| v.as_str()).unwrap_or("2026-12-25").to_string(),
+                    category_id: val.get("category_id").and_then(|v| v.as_str()).unwrap_or("cat-bills").into(),
+                    wallet_id,
+                    is_active: true,
+                    mode,
+                };
+                db.recurrings.push(rec.clone());
+                rec
+            };
             state.save();
             Ok(serde_json::to_value(r).unwrap())
         }
@@ -858,28 +885,61 @@ pub fn dispatch_action(state: &AppState, action: &str, payload: &str) -> Result<
             Ok(json!({ "ok": true }))
         }
         "create_installment" => {
+            let mode = parse_mode(val.get("mode").and_then(|v| v.as_str()));
+            let name = val
+                .get("name")
+                .and_then(|v| v.as_str())
+                .map(|s| s.trim())
+                .filter(|s| !s.is_empty())
+                .ok_or_else(|| "Nama cicilan tidak boleh kosong".to_string())?
+                .to_string();
             let total = val.get("total_amount").and_then(|v| v.as_i64()).unwrap_or(0);
-            let months = val.get("total_months").and_then(|v| v.as_u64()).unwrap_or(12).max(1) as u32;
-            let inst = Installment {
-                id: format!("inst-{}", &Uuid::new_v4().to_string()[..8]),
-                name: val.get("name").and_then(|v| v.as_str()).unwrap_or("Cicilan").to_string(),
-                total_amount: total,
-                monthly_amount: total / months as i64,
-                total_months: months,
-                paid_months: 0,
-                start_date: Local::now().format("%Y-%m-%d").to_string(),
-                wallet_id: "w-cc-bca".into(),
-                status: "active".into(),
-            };
-            {
-                let mut db = state.db.write().unwrap();
-                db.installments.push(inst.clone());
+            if total <= 0 {
+                return Err("Nominal cicilan harus lebih dari 0".into());
             }
+            let months = val.get("total_months").and_then(|v| v.as_u64()).unwrap_or(12).max(1) as u32;
+            let inst = {
+                let mut db = state.db.write().unwrap();
+                let requested_wallet = val
+                    .get("wallet_id")
+                    .and_then(|v| v.as_str())
+                    .map(|s| s.trim())
+                    .filter(|s| !s.is_empty());
+                let wallet_id = requested_wallet
+                    .map(|s| s.to_string())
+                    .or_else(|| {
+                        db.wallets
+                            .iter()
+                            .find(|w| w.mode == mode && w.kind == WalletKind::CreditCard)
+                            .or_else(|| db.wallets.iter().find(|w| w.mode == mode))
+                            .map(|w| w.id.clone())
+                    })
+                    .unwrap_or_default();
+                let item = Installment {
+                    id: format!("inst-{}", &Uuid::new_v4().to_string()[..8]),
+                    name,
+                    total_amount: total,
+                    monthly_amount: total / months as i64,
+                    total_months: months,
+                    paid_months: 0,
+                    start_date: Local::now().format("%Y-%m-%d").to_string(),
+                    wallet_id,
+                    status: "active".into(),
+                    mode,
+                };
+                db.installments.push(item.clone());
+                item
+            };
             state.save();
             Ok(serde_json::to_value(inst).unwrap())
         }
         "pay_installment" => {
             let id = val.get("id").and_then(|v| v.as_str()).unwrap_or("");
+            let requested_wallet = val
+                .get("wallet_id")
+                .and_then(|v| v.as_str())
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty());
             {
                 let mut db = state.db.write().unwrap();
                 let mut pay_info = None;
@@ -889,11 +949,22 @@ pub fn dispatch_action(state: &AppState, action: &str, payload: &str) -> Result<
                         if inst.paid_months >= inst.total_months {
                             inst.status = "completed".into();
                         }
-                        pay_info = Some((inst.wallet_id.clone(), inst.monthly_amount));
+                        let wid = requested_wallet.unwrap_or_else(|| inst.wallet_id.clone());
+                        pay_info = Some((wid, inst.monthly_amount, inst.mode.clone()));
                     }
                 }
-                if let Some((wid, amt)) = pay_info {
-                    apply_wallet_delta(&mut db.wallets, &wid, -amt);
+                if let Some((wid, amt, mode)) = pay_info {
+                    let target_wid = if db.wallets.iter().any(|w| w.id == wid) {
+                        Some(wid)
+                    } else {
+                        db.wallets
+                            .iter()
+                            .find(|w| w.mode == mode)
+                            .map(|w| w.id.clone())
+                    };
+                    if let Some(twid) = target_wid {
+                        apply_wallet_delta(&mut db.wallets, &twid, -amt);
+                    }
                 }
             }
             state.save();

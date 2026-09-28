@@ -363,5 +363,60 @@ void main() {
       expect(copiedCsv!.contains(',-50000,'), false);
       expect(copiedCsv!.contains('[Dompet]'), false);
     });
+
+    testWidgets('E2E-09.2: Installments scope by mode, deduct selected wallet on pay, and exclude completed from active count', (tester) async {
+      final pWallet = RustBridge.instance.call('create_wallet', {
+        'name': 'BCA Personal',
+        'kind': 'bank',
+        'balance': 1000000,
+        'mode': 'personal',
+      });
+      final bWallet = RustBridge.instance.call('create_wallet', {
+        'name': 'Mandiri Bisnis',
+        'kind': 'bank',
+        'balance': 5000000,
+        'mode': 'business',
+      });
+
+      // Business installment should not leak into Personal SubscriptionsPage
+      RustBridge.instance.call('create_installment', {
+        'name': 'Mesin Kasir Bisnis',
+        'total_amount': 2400000,
+        'total_months': 12,
+        'wallet_id': bWallet['id'],
+        'mode': 'business',
+      });
+
+      // Personal 1-month installment via UI + payment deducts BCA Personal
+      await pumpApp(tester);
+      await openJelajahAndGo(tester, 'Rutin & Cicilan');
+
+      expect(find.text('Mesin Kasir Bisnis'), findsNothing);
+
+      // Tap '+' add button in SubscriptionsPage header
+      await tester.tap(find.byIcon(Icons.add_rounded).first);
+      await pumpUi(tester, 200);
+      await tester.tap(find.text('Cicilan kartu kredit'));
+      await pumpUi(tester, 200);
+
+      await tester.enterText(find.widgetWithText(TextField, 'Nama Barang / Tagihan'), 'Earbuds');
+      await tester.enterText(find.widgetWithText(TextField, 'Total Pokok (Rp)'), '600.000');
+      await tester.enterText(find.widgetWithText(TextField, 'Tenor (bulan)'), '1');
+      await tester.tap(find.text('Simpan Cicilan'));
+      await pumpUi(tester, 250);
+
+      expect(find.text('Earbuds'), findsOneWidget);
+      expect(find.textContaining('1 tagihan ·'), findsOneWidget);
+
+      // Pay month 1 -> deducts BCA Personal 600k & marks completed -> activeCount becomes 0 tagihan
+      await tester.tap(find.text('Bayar Bulan Ini'));
+      await pumpUi(tester, 250);
+
+      final st = RustBridge.instance.call('get_state', {'mode': 'personal'});
+      final pWallets = st['db']['wallets'] as List;
+      final updatedWallet = pWallets.firstWhere((w) => w['id'] == pWallet['id']);
+      expect(updatedWallet['balance'], 400000, reason: 'pay_installment must deduct from selected wallet, not missing w-cc-bca');
+      expect(find.textContaining('0 tagihan ·'), findsOneWidget);
+    });
   });
 }
