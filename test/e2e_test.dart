@@ -418,5 +418,41 @@ void main() {
       expect(updatedWallet['balance'], 400000, reason: 'pay_installment must deduct from selected wallet, not missing w-cc-bca');
       expect(find.textContaining('0 tagihan ·'), findsOneWidget);
     });
+
+    testWidgets('E2E-02.3: CatatSheet shows visible inline errors, guards batch count == 0, and blocks transfer with < 2 wallets', (tester) async {
+      RustBridge.instance.call('create_wallet', {
+        'name': 'Dompet Tunggal',
+        'kind': 'cash',
+        'balance': 500000,
+        'mode': 'personal',
+      });
+
+      await pumpApp(tester);
+
+      // 1. Tapping Transfer on Dashboard with only 1 wallet must show snackbar and NOT open CatatSheet with transfer mismatch
+      await tester.tap(find.text('Transfer').first);
+      await pumpUi(tester, 200);
+      expect(find.textContaining('minimal 2 dompet'), findsOneWidget);
+      expect(find.text('Catat transaksi'), findsNothing);
+
+      // 2. Open CatatSheet and submit 0 -> must display inline error inside sheet (visible above keypad)
+      await tester.tap(find.text('Catat').first);
+      await pumpUi(tester, 200);
+      await tester.tap(find.text('Simpan'));
+      await pumpUi(tester, 200);
+      expect(find.text('Nominal harus lebih dari 0'), findsOneWidget);
+
+      // 3. Batch create with no amount must keep CatatSheet open and show inline error
+      await tester.tap(find.byIcon(Icons.more_horiz_rounded));
+      await pumpUi(tester, 200);
+      await tester.tap(find.textContaining('Banyak transaksi'));
+      await pumpUi(tester, 200);
+      await tester.enterText(find.byType(TextField).last, 'hanya teks tanpa nominal');
+      await tester.tap(find.text('Proses & Catat'));
+      await pumpUi(tester, 250);
+
+      expect(find.text('Catat transaksi'), findsOneWidget, reason: 'CatatSheet must remain open when batch_create_tx finds 0 transactions');
+      expect(find.textContaining('Tidak ditemukan nominal'), findsOneWidget);
+    });
   });
 }

@@ -82,6 +82,12 @@ class _MoneykuAppState extends State<MoneykuApp> {
   }) {
     final d = _data;
     if (d == null) return;
+    if (type == 'transfer' && d.wallets.where((w) => w.mode == _mode).length < 2) {
+      ScaffoldMessenger.of(ctx).showSnackBar(
+        const SnackBar(content: Text('Buat minimal 2 dompet di mode ini untuk transfer antar dompet')),
+      );
+      return;
+    }
     showModalBottomSheet(
       context: ctx,
       isScrollControlled: true,

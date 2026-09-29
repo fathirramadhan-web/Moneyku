@@ -38,6 +38,7 @@ class _CatatSheetState extends State<CatatSheet> {
   String _expr = '0';
   bool _mathMode = false;
   int _adminFee = 0;
+  String? _inlineError;
 
   final _descCtrl = TextEditingController();
   final _notesCtrl = TextEditingController();
@@ -49,6 +50,9 @@ class _CatatSheetState extends State<CatatSheet> {
     _date = widget.initialDate;
     _isPrive = widget.initialPrive;
     final wallets = widget.data.wallets.where((w) => w.mode == widget.mode).toList();
+    if (_txType == 'transfer' && wallets.length < 2) {
+      _txType = 'expense';
+    }
     if (widget.initialWalletId != null && wallets.any((w) => w.id == widget.initialWalletId)) {
       _walletId = widget.initialWalletId;
     } else if (wallets.isNotEmpty) {
@@ -97,6 +101,7 @@ class _CatatSheetState extends State<CatatSheet> {
 
   void _tapKey(String key) {
     setState(() {
+      _inlineError = null;
       if (key == 'BS') {
         if (_expr.length <= 1) {
           _expr = '0';
@@ -134,11 +139,12 @@ class _CatatSheetState extends State<CatatSheet> {
     final raw = clip?.text ?? '';
     final digits = raw.replaceAll(RegExp(r'[^0-9]'), '');
     if (digits.isNotEmpty) {
-      setState(() => _expr = digits);
+      setState(() {
+        _inlineError = null;
+        _expr = digits;
+      });
     } else if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Tidak ada angka di papan klip')),
-      );
+      setState(() => _inlineError = 'Tidak ada angka di papan klip');
     }
   }
 
@@ -192,9 +198,7 @@ class _CatatSheetState extends State<CatatSheet> {
     if (ok == true && ctrl.text.trim().isNotEmpty) {
       if (_walletId == null) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Buat dompet terlebih dahulu di menu Dompet')),
-          );
+          setState(() => _inlineError = 'Buat dompet terlebih dahulu di menu Dompet');
         }
         return;
       }
@@ -204,11 +208,18 @@ class _CatatSheetState extends State<CatatSheet> {
         'mode': widget.mode,
         'date': _date,
       });
+      final count = (res['count'] as num?)?.toInt() ?? 0;
+      if (count <= 0) {
+        if (mounted) {
+          setState(() => _inlineError = 'Tidak ditemukan nominal transaksi dari kalimat tersebut');
+        }
+        return;
+      }
       widget.onSaved();
       if (mounted) {
         Navigator.pop(context);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('${res['count'] ?? 0} transaksi berhasil dicatat!')),
+          SnackBar(content: Text('$count transaksi berhasil dicatat!')),
         );
       }
     }
@@ -283,7 +294,7 @@ class _CatatSheetState extends State<CatatSheet> {
   }
 
   Future<void> _openExtraDetails(MoneykuPalette palette, List<WalletItem> wallets) async {
-    final adminCtrl = TextEditingController(text: _adminFee.toString());
+    final adminCtrl = TextEditingController(text: _adminFee > 0 ? _adminFee.toString() : '');
     await showMoneykuSheet<void>(
       context: context,
       palette: palette,
@@ -339,7 +350,7 @@ class _CatatSheetState extends State<CatatSheet> {
                   fillColor: palette.sheetCard,
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
                 ),
-                onChanged: (v) => _adminFee = int.tryParse(v) ?? 0,
+                onChanged: (v) => _adminFee = int.tryParse(v.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0,
               ),
             ],
             const SizedBox(height: 14),
@@ -408,29 +419,24 @@ class _CatatSheetState extends State<CatatSheet> {
   Future<void> _submit() async {
     final evaluated = _evalExprOrNull();
     if (evaluated == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Ekspresi kalkulator tidak valid (mis. pembagian nol)')),
-      );
+      setState(() => _inlineError = 'Ekspresi kalkulator tidak valid (mis. pembagian nol)');
       return;
     }
     final amount = evaluated;
     if (amount <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Nominal harus lebih dari 0')),
-      );
+      setState(() => _inlineError = 'Nominal harus lebih dari 0');
       return;
     }
     if (_walletId == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Buat dompet terlebih dahulu di menu Dompet')),
-      );
+      setState(() => _inlineError = 'Buat dompet terlebih dahulu di menu Dompet');
       return;
     }
     if (_txType == 'transfer' && _walletId == _toWalletId) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Dompet asal dan tujuan harus berbeda')),
-      );
+      setState(() => _inlineError = 'Dompet asal dan tujuan harus berbeda');
       return;
+    }
+    if (_inlineError != null) {
+      setState(() => _inlineError = null);
     }
 
     if (_txType == 'expense' || _txType == 'transfer') {
@@ -561,6 +567,7 @@ class _CatatSheetState extends State<CatatSheet> {
                       ],
                       value: _txType,
                       onChanged: (v) => setState(() {
+                        _inlineError = null;
                         _txType = v;
                         _syncDefaultCategory();
                       }),
@@ -584,8 +591,11 @@ class _CatatSheetState extends State<CatatSheet> {
                           children: [
                             Icon(Icons.notes_rounded, size: 18, color: palette.sheetFg),
                             const SizedBox(width: 10),
-                            Text('Banyak transaksi? Tulis satu kalimat',
-                                style: TextStyle(color: palette.sheetFg, fontWeight: FontWeight.w600)),
+                            Expanded(
+                              child: Text('Banyak transaksi? Tulis satu kalimat',
+                                  maxLines: 2,
+                                  style: TextStyle(color: palette.sheetFg, fontWeight: FontWeight.w600)),
+                            ),
                           ],
                         ),
                       ),
@@ -595,8 +605,11 @@ class _CatatSheetState extends State<CatatSheet> {
                           children: [
                             Icon(Icons.tune_rounded, size: 18, color: palette.sheetFg),
                             const SizedBox(width: 10),
-                            Text('Dompet, tanggal & catatan',
-                                style: TextStyle(color: palette.sheetFg, fontWeight: FontWeight.w600)),
+                            Expanded(
+                              child: Text('Dompet, tanggal & catatan',
+                                  maxLines: 2,
+                                  style: TextStyle(color: palette.sheetFg, fontWeight: FontWeight.w600)),
+                            ),
                           ],
                         ),
                       ),
@@ -782,7 +795,10 @@ class _CatatSheetState extends State<CatatSheet> {
 
                     const SizedBox(height: 10),
                     // Compact Wallet & Date pill bar
-                    Row(
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         InkWell(
                           onTap: () => _openExtraDetails(palette, wallets),
@@ -798,15 +814,17 @@ class _CatatSheetState extends State<CatatSheet> {
                               children: [
                                 Icon(walletKindIcon(activeWallet?.kind ?? 'bank'), size: 14, color: palette.accent),
                                 const SizedBox(width: 6),
-                                Text(
-                                  activeWallet?.name ?? 'Dompet',
-                                  style: TextStyle(fontSize: 12, color: palette.heroFg, fontWeight: FontWeight.w600),
+                                Flexible(
+                                  child: Text(
+                                    activeWallet?.name ?? 'Dompet',
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(fontSize: 12, color: palette.heroFg, fontWeight: FontWeight.w600),
+                                  ),
                                 ),
                               ],
                             ),
                           ),
                         ),
-                        const SizedBox(width: 8),
                         InkWell(
                           onTap: () => _openExtraDetails(palette, wallets),
                           borderRadius: BorderRadius.circular(999),
@@ -846,6 +864,29 @@ class _CatatSheetState extends State<CatatSheet> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  if (_inlineError != null)
+                    Container(
+                      width: double.infinity,
+                      margin: const EdgeInsets.only(bottom: 10),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: GlassTokens.neg.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: GlassTokens.neg.withValues(alpha: 0.45)),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.error_outline_rounded, size: 16, color: GlassTokens.neg),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              _inlineError!,
+                              style: const TextStyle(color: GlassTokens.neg, fontSize: 12.5, fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   if (_mathMode)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 8),
