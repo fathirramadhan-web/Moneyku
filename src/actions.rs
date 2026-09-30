@@ -332,6 +332,26 @@ pub fn dispatch_action(state: &AppState, action: &str, payload: &str) -> Result<
         }
         "update_tx" => {
             let id = val.get("id").and_then(|v| v.as_str()).unwrap_or("");
+            let next_amount = match val.get("amount") {
+                Some(v) if !v.is_null() => {
+                    let a = v.as_i64().unwrap_or(0);
+                    if a <= 0 {
+                        return Err("Nominal transaksi harus lebih dari 0".into());
+                    }
+                    Some(a)
+                }
+                _ => None,
+            };
+            let next_desc = match val.get("description") {
+                Some(v) if !v.is_null() => {
+                    let d = v.as_str().map(|s| s.trim()).unwrap_or("");
+                    if d.is_empty() {
+                        return Err("Deskripsi tidak boleh kosong".into());
+                    }
+                    Some(d.to_string())
+                }
+                _ => None,
+            };
             {
                 let mut db = state.db.write().unwrap();
                 if let Some(pos) = db.transactions.iter().position(|t| t.id == id) {
@@ -343,14 +363,14 @@ pub fn dispatch_action(state: &AppState, action: &str, payload: &str) -> Result<
                     if let Some(v) = val.get("tx_type").and_then(|x| x.as_str()) {
                         tx.tx_type = v.to_string();
                     }
-                    if let Some(v) = val.get("amount").and_then(|x| x.as_i64()) {
-                        tx.amount = v;
+                    if let Some(a) = next_amount {
+                        tx.amount = a;
                     }
                     if let Some(v) = val.get("date").and_then(|x| x.as_str()) {
                         tx.date = v.to_string();
                     }
-                    if let Some(v) = val.get("description").and_then(|x| x.as_str()) {
-                        tx.description = v.to_string();
+                    if let Some(d) = next_desc {
+                        tx.description = d;
                     }
                     if let Some(v) = val.get("notes").and_then(|x| x.as_str()) {
                         tx.notes = v.to_string();

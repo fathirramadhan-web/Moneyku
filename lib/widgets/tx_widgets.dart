@@ -164,6 +164,7 @@ Future<void> showTransactionDetailSheet({
   final notesCtrl = TextEditingController(text: tx.notes);
   String? catId = tx.categoryId;
   bool editing = false;
+  String? err;
 
   await showMoneykuSheet<void>(
     context: context,
@@ -289,12 +290,19 @@ Future<void> showTransactionDetailSheet({
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
               ),
             ),
+            if (err != null) ...[
+              const SizedBox(height: 10),
+              Text(err!, style: const TextStyle(color: GlassTokens.neg, fontSize: 12.5, fontWeight: FontWeight.w700)),
+            ],
             const SizedBox(height: 14),
             Row(
               children: [
                 Expanded(
                   child: OutlinedButton(
-                    onPressed: () => setS(() => editing = false),
+                    onPressed: () => setS(() {
+                      err = null;
+                      editing = false;
+                    }),
                     child: const Text('Batal'),
                   ),
                 ),
@@ -303,10 +311,24 @@ Future<void> showTransactionDetailSheet({
                   child: FilledButton(
                     style: FilledButton.styleFrom(backgroundColor: palette.accent, foregroundColor: palette.accentOnColor),
                     onPressed: () {
+                      final desc = descCtrl.text.trim();
+                      final rawAmt = amtCtrl.text.trim();
+                      final amtDigits = rawAmt.replaceAll(RegExp(r'[^0-9]'), '');
+                      final parsedAmt = (rawAmt.isEmpty || rawAmt.startsWith('-'))
+                          ? 0
+                          : (int.tryParse(amtDigits) ?? 0);
+                      if (desc.isEmpty) {
+                        setS(() => err = 'Deskripsi tidak boleh kosong');
+                        return;
+                      }
+                      if (parsedAmt <= 0) {
+                        setS(() => err = 'Nominal harus lebih dari Rp 0');
+                        return;
+                      }
                       RustBridge.instance.call('update_tx', {
                         'id': tx.id,
-                        'description': descCtrl.text.trim(),
-                        'amount': int.tryParse(amtCtrl.text) ?? tx.amount,
+                        'description': desc,
+                        'amount': parsedAmt,
                         'category_id': catId,
                         'notes': notesCtrl.text,
                       });

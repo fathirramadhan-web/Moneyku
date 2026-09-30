@@ -454,5 +454,62 @@ void main() {
       expect(find.text('Catat transaksi'), findsOneWidget, reason: 'CatatSheet must remain open when batch_create_tx finds 0 transactions');
       expect(find.textContaining('Tidak ditemukan nominal'), findsOneWidget);
     });
+
+    testWidgets('E2E-02.4: update_tx validates positive amount & non-empty description and parses dot-formatted UI input', (tester) async {
+      final w = RustBridge.instance.call('create_wallet', {
+        'name': 'BCA Test',
+        'kind': 'bank',
+        'balance': 1000000,
+        'mode': 'personal',
+      });
+      final today = DateTime.now().toIso8601String().substring(0, 10);
+      final tx = RustBridge.instance.call('create_tx', {
+        'tx_type': 'expense',
+        'amount': 50000,
+        'date': today,
+        'description': 'Sarapan',
+        'category_id': 'cat-food',
+        'wallet_id': w['id'],
+        'mode': 'personal',
+      });
+
+      // Backend validation: 0/negative amount & empty description must throw
+      expect(
+        () => RustBridge.instance.call('update_tx', {'id': tx['id'], 'amount': 0}),
+        throwsA(isA<StateError>()),
+      );
+      expect(
+        () => RustBridge.instance.call('update_tx', {'id': tx['id'], 'description': '   '}),
+        throwsA(isA<StateError>()),
+      );
+
+      // UI flow: open transaction detail sheet -> Ubah -> invalid 0 rejected -> formatted 75.000 saved
+      await pumpApp(tester);
+      await tester.ensureVisible(find.text('Sarapan'));
+      await tester.tap(find.text('Sarapan'));
+      await pumpUi(tester, 200);
+      await tester.tap(find.text('Ubah'));
+      await pumpUi(tester, 200);
+
+      await tester.enterText(find.widgetWithText(TextField, 'Nominal (Rp)'), '0');
+      await tester.tap(find.text('Simpan'));
+      await pumpUi(tester, 200);
+      expect(find.textContaining('Nominal harus lebih dari'), findsOneWidget);
+
+      await tester.enterText(find.widgetWithText(TextField, 'Deskripsi'), '   ');
+      await tester.tap(find.text('Simpan'));
+      await pumpUi(tester, 200);
+      expect(find.textContaining('Deskripsi tidak boleh kosong'), findsOneWidget);
+
+      await tester.enterText(find.widgetWithText(TextField, 'Deskripsi'), 'Makan Siang');
+      await tester.enterText(find.widgetWithText(TextField, 'Nominal (Rp)'), '75.000');
+      await tester.tap(find.text('Simpan'));
+      await pumpUi(tester, 250);
+
+      final st = RustBridge.instance.call('get_state', {'mode': 'personal'});
+      final updatedWallet = (st['db']['wallets'] as List).firstWhere((x) => x['id'] == w['id']);
+      expect(updatedWallet['balance'], 925000, reason: '75.000 must parse as 75000 and adjust wallet balance');
+      expect(find.text('Makan Siang'), findsOneWidget);
+    });
   });
 }
