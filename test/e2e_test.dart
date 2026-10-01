@@ -20,7 +20,7 @@ Future<void> pumpUi(WidgetTester tester, [int ms = 120]) async {
 Future<void> openJelajahAndGo(WidgetTester tester, String label) async {
   await tester.tap(find.byTooltip('Jelajah'));
   await pumpUi(tester, 200);
-  await tester.scrollUntilVisible(find.text(label), 150, scrollable: find.byType(Scrollable).last);
+  await tester.scrollUntilVisible(find.text(label).last, 150, scrollable: find.byType(Scrollable).last);
   await tester.tap(find.text(label).last);
   await pumpUi(tester, 250);
 }
@@ -510,6 +510,141 @@ void main() {
       final updatedWallet = (st['db']['wallets'] as List).firstWhere((x) => x['id'] == w['id']);
       expect(updatedWallet['balance'], 925000, reason: '75.000 must parse as 75000 and adjust wallet balance');
       expect(find.text('Makan Siang'), findsOneWidget);
+    });
+
+    testWidgets('E2E-ALL-UI: Every screen, subtab, mode, and Streak Share modal renders cleanly at 412x915 without framework exceptions or overflows', (tester) async {
+      // Seed realistic sample records so cards & lists render across pages
+      final pw = RustBridge.instance.call('create_wallet', {
+        'name': 'BCA Utama',
+        'kind': 'bank',
+        'balance': 3500000,
+        'mode': 'personal',
+      });
+      RustBridge.instance.call('create_tx', {
+        'tx_type': 'expense',
+        'amount': 45000,
+        'date': DateTime.now().toIso8601String().substring(0, 10),
+        'description': 'Kopi Susu',
+        'category_id': 'cat-food',
+        'wallet_id': pw['id'],
+        'mode': 'personal',
+      });
+      RustBridge.instance.call('create_goal', {
+        'name': 'Dana Darurat',
+        'target_amount': 10000000,
+        'deadline': '2026-12-31',
+        'mode': 'personal',
+      });
+      RustBridge.instance.call('create_split', {
+        'label': 'Makan Tim Malam Ini',
+        'total': 300000,
+        'payer': 'Saya',
+        'members': [
+          {'name': 'Saya', 'amount': 150000, 'is_me': true, 'is_paid': true},
+          {'name': 'Budi', 'amount': 150000, 'is_me': false, 'is_paid': false},
+        ],
+        'items': [],
+      });
+
+      final uiErrors = <String>[];
+      final prevOnError = FlutterError.onError;
+      FlutterError.onError = (details) {
+        final str = details.toString();
+        final fileLine = RegExp(r'lib/[^\s\)]+').firstMatch(str)?.group(0) ?? '';
+        uiErrors.add('${details.exceptionAsString().split('\n').first} ($fileLine)');
+      };
+      Future<void> returnToDock() async {
+        for (int i = 0; i < 4; i++) {
+          if (find.byTooltip('Jelajah').evaluate().isNotEmpty) return;
+          if (find.byIcon(Icons.arrow_back_rounded).evaluate().isNotEmpty) {
+            await tester.tap(find.byIcon(Icons.arrow_back_rounded).first);
+            await pumpUi(tester, 200);
+          } else {
+            break;
+          }
+        }
+      }
+
+      try {
+        await pumpApp(tester);
+
+        // Dock tabs: Dompet, Laporan (all 5 subtabs), Semua transaksi
+        await tester.tap(find.byTooltip('Dompet'));
+        await pumpUi(tester, 200);
+
+        await tester.tap(find.byTooltip('Laporan'));
+        await pumpUi(tester, 200);
+        for (final sub in ['Kategori', 'Tren', 'Anggaran', 'Kalender']) {
+          if (find.text(sub).evaluate().isEmpty) {
+            await tester.drag(find.text('Kategori').evaluate().isNotEmpty ? find.text('Kategori') : find.text('Tren'), const Offset(-260, 0));
+            await pumpUi(tester, 150);
+          }
+          await tester.tap(find.text(sub));
+          await pumpUi(tester, 200);
+        }
+
+        // Streak & Share Poster modal
+        await tester.tap(find.byTooltip('Beranda'));
+        await pumpUi(tester, 200);
+        await tester.tap(find.textContaining('hari').first);
+        await pumpUi(tester, 200);
+        if (find.textContaining('Bagikan').evaluate().isNotEmpty) {
+          await tester.ensureVisible(find.textContaining('Bagikan').first);
+          await pumpUi(tester, 100);
+          await tester.tap(find.textContaining('Bagikan').first);
+          await pumpUi(tester, 200);
+          if (find.byIcon(Icons.close_rounded).evaluate().isNotEmpty) {
+            await tester.tap(find.byIcon(Icons.close_rounded).last);
+            await pumpUi(tester, 200);
+          }
+        }
+        await returnToDock();
+
+        // Jelajah routes (Personal)
+        for (final label in [
+          'Target',
+          'Hutang & Piutang',
+          'Patungan',
+          'Rutin & Cicilan',
+          'Aset',
+          'Moku AI',
+          'Pengaturan',
+          'Langganan Pro',
+          'Referral',
+          'Bantuan',
+        ]) {
+          await returnToDock();
+          await openJelajahAndGo(tester, label);
+        }
+
+        Future<void> switchMode(String label) async {
+          await returnToDock();
+          await tester.tap(find.byTooltip('Jelajah'));
+          await pumpUi(tester, 200);
+          await tester.tap(find.text('Ganti'));
+          await pumpUi(tester, 200);
+          await tester.tap(find.textContaining(label).last);
+          await pumpUi(tester, 250);
+        }
+
+        // Switch to Couple mode & visit Couple screens
+        await switchMode('Couple');
+        for (final label in ['Konfirmasi', 'Ruang Couple']) {
+          await returnToDock();
+          await openJelajahAndGo(tester, label);
+        }
+
+        // Switch to Business mode & visit Business screens
+        await switchMode('Bisnis');
+        for (final label in ['Persetujuan', 'Prive Pemilik', 'Tim & Peran']) {
+          await returnToDock();
+          await openJelajahAndGo(tester, label);
+        }
+      } finally {
+        FlutterError.onError = prevOnError;
+      }
+
+      expect(uiErrors, isEmpty, reason: 'Found ${uiErrors.length} UI/Layout errors:\n${uiErrors.join('\n')}');
     });
   });
 }

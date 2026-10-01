@@ -105,19 +105,28 @@ class AppShell extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              InkWell(
-                onTap: () => onNavigate('/dashboard'),
-                child: Row(
-                  children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(10),
-                      child: Image.asset('assets/icon/moneyku_icon.png', width: 32, height: 32),
-                    ),
-                    const SizedBox(width: 10),
-                    const Text('Moneyku.', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: Colors.white)),
-                  ],
+              Expanded(
+                child: InkWell(
+                  onTap: () => onNavigate('/dashboard'),
+                  child: Row(
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: Image.asset('assets/icon/moneyku_icon.png', width: 32, height: 32),
+                      ),
+                      const SizedBox(width: 8),
+                      const Flexible(
+                        child: Text(
+                          'Moneyku.',
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Colors.white),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
+              const SizedBox(width: 6),
               InkWell(
                 onTap: onOpenModeSwitch,
                 borderRadius: BorderRadius.circular(999),
@@ -158,7 +167,13 @@ class AppShell extends StatelessWidget {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('Saldo tercatat ($modeLabel)', style: const TextStyle(fontSize: 11.5, color: Color(0xFF9BB0AB))),
+                    Expanded(
+                      child: Text(
+                        'Saldo tercatat ($modeLabel)',
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 11.5, color: Color(0xFF9BB0AB)),
+                      ),
+                    ),
                     Semantics(
                       button: true,
                       label: hidden ? 'Tampilkan saldo' : 'Sembunyikan saldo',

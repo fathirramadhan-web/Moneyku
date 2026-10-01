@@ -2716,12 +2716,19 @@ class _SharePosterCard extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(width: 8),
-                            Text(
-                              val,
-                              style: TextStyle(
-                                fontSize: isCompact ? (isStory ? 12.5 : 9.5) : (isStory ? 13 : 10.5),
-                                fontWeight: FontWeight.w700,
-                                color: isNeg ? negColor : fg,
+                            ConstrainedBox(
+                              constraints: BoxConstraints(maxWidth: isStory ? 115 : 100),
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerRight,
+                                child: Text(
+                                  val,
+                                  style: TextStyle(
+                                    fontSize: isCompact ? (isStory ? 12.5 : 9.5) : (isStory ? 13 : 10.5),
+                                    fontWeight: FontWeight.w700,
+                                    color: isNeg ? negColor : fg,
+                                  ),
+                                ),
                               ),
                             ),
                           ],

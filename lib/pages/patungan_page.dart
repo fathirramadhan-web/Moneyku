@@ -326,21 +326,27 @@ class _PatunganPageState extends State<PatunganPage> {
                   Text(fmtRp(pendingBack, hidden: hidden),
                       style: TextStyle(fontSize: 34, fontWeight: FontWeight.w800, color: palette.heroFg)),
                   const SizedBox(height: 8),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text('dari ${active.length} patungan aktif', style: TextStyle(fontSize: 13, color: palette.heroMute)),
-                      FilledButton.icon(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: palette.accent,
-                          foregroundColor: palette.accentOnColor,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+                  SizedBox(
+                    width: double.infinity,
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 10,
+                      runSpacing: 8,
+                      children: [
+                        Text('dari ${active.length} patungan aktif', style: TextStyle(fontSize: 13, color: palette.heroMute)),
+                        FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: palette.accent,
+                            foregroundColor: palette.accentOnColor,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+                          ),
+                          onPressed: () => _openCreateWizard(palette),
+                          icon: const Icon(Icons.add_rounded, size: 18),
+                          label: const Text('Patungan baru', style: TextStyle(fontWeight: FontWeight.w800)),
                         ),
-                        onPressed: () => _openCreateWizard(palette),
-                        icon: const Icon(Icons.add_rounded, size: 18),
-                        label: const Text('Patungan baru', style: TextStyle(fontWeight: FontWeight.w800)),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ],
               ),

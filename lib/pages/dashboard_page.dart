@@ -452,68 +452,81 @@ class _DashboardPageState extends State<DashboardPage> {
                     ),
                   ),
                   if (widget.mode != 'personal') ...[
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: palette.heroSurface,
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Text(
-                        widget.mode == 'couple' ? 'Couple' : 'Bisnis',
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: palette.accent),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: palette.heroSurface,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            widget.mode == 'couple' ? 'Couple' : 'Bisnis',
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: palette.accent),
+                          ),
+                        ),
                       ),
                     ),
                   ],
-                  const Spacer(),
-                  InkWell(
-                    onTap: () => widget.onNavigate('/streak'),
-                    borderRadius: BorderRadius.circular(999),
-                    child: Container(
-                      padding: const EdgeInsets.fromLTRB(5, 4, 14, 4),
-                      decoration: BoxDecoration(
-                        color: palette.heroSurface,
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(color: palette.heroBorder),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Stack(
-                            clipBehavior: Clip.none,
-                            children: [
-                              Container(
-                                width: 34,
-                                height: 34,
-                                decoration: const BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: Color(0xFF0A1B18),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: InkWell(
+                          onTap: () => widget.onNavigate('/streak'),
+                          borderRadius: BorderRadius.circular(999),
+                          child: Container(
+                            padding: const EdgeInsets.fromLTRB(5, 4, 12, 4),
+                            decoration: BoxDecoration(
+                              color: palette.heroSurface,
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(color: palette.heroBorder),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Stack(
+                                  clipBehavior: Clip.none,
+                                  children: [
+                                    Container(
+                                      width: 34,
+                                      height: 34,
+                                      decoration: const BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        color: Color(0xFF0A1B18),
+                                      ),
+                                      child: ClipOval(
+                                        child: MokuMascotImage(avatarOnly: true, size: 34),
+                                      ),
+                                    ),
+                                    Positioned(
+                                      right: -1,
+                                      top: -1,
+                                      child: Container(
+                                        width: 10,
+                                        height: 10,
+                                        decoration: BoxDecoration(
+                                          color: palette.accent,
+                                          shape: BoxShape.circle,
+                                          border: Border.all(color: palette.heroBg, width: 1.5),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                                child: ClipOval(
-                                  child: MokuMascotImage(avatarOnly: true, size: 34),
+                                const SizedBox(width: 8),
+                                Text(
+                                  '$streakDays hari',
+                                  style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: palette.heroFg),
                                 ),
-                              ),
-                              Positioned(
-                                right: -1,
-                                top: -1,
-                                child: Container(
-                                  width: 10,
-                                  height: 10,
-                                  decoration: BoxDecoration(
-                                    color: palette.accent,
-                                    shape: BoxShape.circle,
-                                    border: Border.all(color: palette.heroBg, width: 1.5),
-                                  ),
-                                ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
-                          const SizedBox(width: 8),
-                          Text(
-                            '$streakDays hari',
-                            style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: palette.heroFg),
-                          ),
-                        ],
+                        ),
                       ),
                     ),
                   ),

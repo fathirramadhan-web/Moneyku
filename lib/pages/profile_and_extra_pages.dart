@@ -400,7 +400,14 @@ class ReferralPage extends StatelessWidget {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(code, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, letterSpacing: 1, color: palette.sheetFg)),
+                      Expanded(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(code, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, letterSpacing: 1, color: palette.sheetFg)),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
                       FilledButton.icon(
                         style: FilledButton.styleFrom(backgroundColor: palette.accent, foregroundColor: palette.accentOnColor),
                         onPressed: () async {

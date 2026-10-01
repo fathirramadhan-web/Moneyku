@@ -803,7 +803,12 @@ class _ReportsPageState extends State<ReportsPage> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('Per kategori', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: palette.sheetFg)),
+                  Expanded(
+                    child: Text('Per kategori',
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: palette.sheetFg)),
+                  ),
+                  const SizedBox(width: 8),
                   OutlinedButton.icon(
                     onPressed: () => _openCategoriesManager(palette),
                     icon: const Icon(Icons.edit_outlined, size: 16),

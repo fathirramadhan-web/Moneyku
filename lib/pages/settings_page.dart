@@ -260,8 +260,10 @@ class _SettingsPageState extends State<SettingsPage> {
           const SizedBox(height: 18),
           _secHeader(palette, 'Akun'),
           const SizedBox(height: 8),
-          Container(
-            decoration: BoxDecoration(color: palette.sheetCard, borderRadius: BorderRadius.circular(22)),
+          Material(
+            color: palette.sheetCard,
+            borderRadius: BorderRadius.circular(22),
+            clipBehavior: Clip.antiAlias,
             child: Column(
               children: [
                 ListTile(
@@ -293,25 +295,30 @@ class _SettingsPageState extends State<SettingsPage> {
           const SizedBox(height: 18),
           _secHeader(palette, 'Tampilan'),
           const SizedBox(height: 8),
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(color: palette.sheetCard, borderRadius: BorderRadius.circular(22)),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Icon(Icons.dark_mode_outlined, color: palette.sheetFg),
-                    const SizedBox(width: 12),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Mode tampilan', style: TextStyle(fontWeight: FontWeight.w700, color: palette.sheetFg)),
-                        Text('Ringkasan gelap, isi terang', style: TextStyle(fontSize: 12, color: palette.sheetMute)),
-                      ],
-                    ),
-                  ],
-                ),
+          Material(
+            color: palette.sheetCard,
+            borderRadius: BorderRadius.circular(22),
+            clipBehavior: Clip.antiAlias,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.dark_mode_outlined, color: palette.sheetFg),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Mode tampilan', style: TextStyle(fontWeight: FontWeight.w700, color: palette.sheetFg)),
+                            Text('Ringkasan gelap, isi terang', style: TextStyle(fontSize: 12, color: palette.sheetMute)),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 const SizedBox(height: 12),
                 Row(
                   children: [
@@ -375,13 +382,16 @@ class _SettingsPageState extends State<SettingsPage> {
                 ),
               ],
             ),
+            ),
           ),
 
           const SizedBox(height: 18),
           _secHeader(palette, 'Keuangan & Keamanan'),
           const SizedBox(height: 8),
-          Container(
-            decoration: BoxDecoration(color: palette.sheetCard, borderRadius: BorderRadius.circular(22)),
+          Material(
+            color: palette.sheetCard,
+            borderRadius: BorderRadius.circular(22),
+            clipBehavior: Clip.antiAlias,
             child: Column(
               children: [
                 ListTile(
