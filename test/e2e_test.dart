@@ -538,11 +538,7 @@ void main() {
       RustBridge.instance.call('create_split', {
         'label': 'Makan Tim Malam Ini',
         'total': 300000,
-        'payer': 'Saya',
-        'members': [
-          {'name': 'Saya', 'amount': 150000, 'is_me': true, 'is_paid': true},
-          {'name': 'Budi', 'amount': 150000, 'is_me': false, 'is_paid': false},
-        ],
+        'participants': ['Budi'],
         'items': [],
       });
 
@@ -645,6 +641,94 @@ void main() {
       }
 
       expect(uiErrors, isEmpty, reason: 'Found ${uiErrors.length} UI/Layout errors:\n${uiErrors.join('\n')}');
+    });
+
+    testWidgets('E2E-09.3: Debts payment & Patungan wizard validate inputs and persist split menu items', (tester) async {
+      // 1. Debt payment rejects 0 and parses dot-formatted 50.000
+      final debt = RustBridge.instance.call('create_debt', {
+        'debt_type': 'owed_by_me',
+        'person_name': 'Andi',
+        'amount': 200000,
+        'description': 'Pinjam',
+        'mode': 'personal',
+      });
+      expect(
+        () => RustBridge.instance.call('pay_debt', {'id': debt['id'], 'amount': 0}),
+        throwsA(isA<StateError>()),
+      );
+
+      await pumpApp(tester);
+      await openJelajahAndGo(tester, 'Hutang & Piutang');
+      await tester.ensureVisible(find.text('Catat Pembayaran'));
+      await tester.tap(find.text('Catat Pembayaran'));
+      await pumpUi(tester, 200);
+
+      await tester.enterText(find.widgetWithText(TextField, 'Nominal Pembayaran (Rp)'), '0');
+      await tester.tap(find.text('Konfirmasi Pembayaran'));
+      await pumpUi(tester, 200);
+      expect(find.textContaining('lebih dari Rp 0'), findsOneWidget);
+
+      await tester.enterText(find.widgetWithText(TextField, 'Nominal Pembayaran (Rp)'), '50.000');
+      await tester.tap(find.text('Konfirmasi Pembayaran'));
+      await pumpUi(tester, 250);
+      expect(find.text('Rp 150.000'), findsWidgets);
+
+      // Return to dashboard dock cleanly
+      await tester.ensureVisible(find.byIcon(Icons.arrow_back_rounded).first);
+      await pumpUi(tester, 100);
+      await tester.tap(find.byIcon(Icons.arrow_back_rounded).first);
+      await pumpUi(tester, 200);
+
+      // 2. Patungan wizard validates Step 1 empty label, Step 3 empty participants, and persists menu items
+      await openJelajahAndGo(tester, 'Patungan');
+      await tester.tap(find.text('Patungan baru'));
+      await pumpUi(tester, 200);
+
+      // Step 1 empty 'Untuk apa' must stay on Step 1 with error
+      await tester.tap(find.text('Lanjut ke Rincian Menu'));
+      await pumpUi(tester, 200);
+      expect(find.textContaining('Langkah 1 dari 3'), findsOneWidget);
+
+      await tester.enterText(find.widgetWithText(TextField, 'Mis. Bakmi GM'), 'Makan Siang');
+      await tester.tap(find.text('Lanjut ke Rincian Menu'));
+      await pumpUi(tester, 200);
+      expect(find.textContaining('Langkah 2 dari 3'), findsOneWidget);
+
+      // Add 2 menu items on Step 2
+      await tester.enterText(find.widgetWithText(TextField, 'Nama menu'), 'Nasi Goreng');
+      await tester.enterText(find.widgetWithText(TextField, 'Harga'), '75.000');
+      await tester.tap(find.byTooltip('Tambah item menu'));
+      await pumpUi(tester, 150);
+      await tester.enterText(find.widgetWithText(TextField, 'Nama menu'), 'Es Teh');
+      await tester.enterText(find.widgetWithText(TextField, 'Harga'), '25.000');
+      await tester.tap(find.byTooltip('Tambah item menu'));
+      await pumpUi(tester, 150);
+
+      await tester.tap(find.text('Lanjut'));
+      await pumpUi(tester, 200);
+      expect(find.textContaining('Langkah 3 dari 3'), findsOneWidget);
+
+      // Step 3 empty participants must stay open & show error
+      await tester.enterText(find.widgetWithText(TextField, 'Budi, Ani, Raka'), '');
+      await pumpUi(tester, 150);
+      expect(find.textContaining('dibagi 1 orang'), findsOneWidget);
+      await tester.tap(find.text('Simpan Patungan'));
+      await pumpUi(tester, 250);
+      expect(find.textContaining('Minimal 1 teman'), findsOneWidget);
+
+      await tester.enterText(find.widgetWithText(TextField, 'Budi, Ani, Raka'), 'Budi');
+      await pumpUi(tester, 150);
+      expect(find.textContaining('dibagi 2 orang'), findsOneWidget);
+      await tester.tap(find.text('Simpan Patungan'));
+      await pumpUi(tester, 250);
+      expect(find.text('Simpan Patungan'), findsNothing);
+
+      final st = RustBridge.instance.call('get_state', {'mode': 'personal'});
+      final splits = st['db']['splits'] as List;
+      expect(splits.length, 1);
+      expect((splits.first['items'] as List).length, 2, reason: 'Step 2 menu items must persist in create_split');
+      expect(find.text('Nasi Goreng'), findsOneWidget);
+      expect(find.text('Es Teh'), findsOneWidget);
     });
   });
 }

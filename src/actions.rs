@@ -726,11 +726,22 @@ pub fn dispatch_action(state: &AppState, action: &str, payload: &str) -> Result<
         }
         "create_debt" => {
             let amt = val.get("amount").and_then(|v| v.as_i64()).unwrap_or(0);
+            if amt <= 0 {
+                return Err("Nominal hutang/piutang harus lebih dari 0".into());
+            }
+            let person_name = val
+                .get("person_name")
+                .and_then(|v| v.as_str())
+                .map(|s| s.trim())
+                .filter(|s| !s.is_empty())
+                .ok_or_else(|| "Nama pihak tidak boleh kosong".to_string())?
+                .to_string();
             let adjust_wallet = val.get("adjust_wallet").and_then(|v| v.as_bool()).unwrap_or(false);
+            let mode = parse_mode(val.get("mode").and_then(|v| v.as_str()));
             let debt = Debt {
                 id: format!("d-{}", &Uuid::new_v4().to_string()[..8]),
                 debt_type: val.get("debt_type").and_then(|v| v.as_str()).unwrap_or("owed_by_me").to_string(),
-                person_name: val.get("person_name").and_then(|v| v.as_str()).unwrap_or("Teman").to_string(),
+                person_name,
                 person_icon: val.get("person_icon").and_then(|v| v.as_str()).unwrap_or("person").to_string(),
                 amount: amt,
                 remaining_amount: amt,
@@ -738,17 +749,22 @@ pub fn dispatch_action(state: &AppState, action: &str, payload: &str) -> Result<
                 description: val.get("description").and_then(|v| v.as_str()).unwrap_or("").to_string(),
                 is_paid: false,
                 is_archived: false,
-                wallet_id: val.get("wallet_id").and_then(|v| v.as_str()).map(String::from),
+                wallet_id: val
+                    .get("wallet_id")
+                    .and_then(|v| v.as_str())
+                    .map(|s| s.trim().to_string())
+                    .filter(|s| !s.is_empty()),
                 split_id: None,
                 payments: vec![],
-                mode: parse_mode(val.get("mode").and_then(|v| v.as_str())),
+                mode,
             };
             {
                 let mut db = state.db.write().unwrap();
                 if adjust_wallet {
-                    let wid = debt.wallet_id.clone().unwrap_or_else(|| "w-bca".into());
-                    let delta = if debt.debt_type == "owed_by_me" { amt } else { -amt };
-                    apply_wallet_delta(&mut db.wallets, &wid, delta);
+                    if let Some(wid) = debt.wallet_id.as_ref().filter(|w| !w.is_empty()) {
+                        let delta = if debt.debt_type == "owed_by_me" { amt } else { -amt };
+                        apply_wallet_delta(&mut db.wallets, wid, delta);
+                    }
                 }
                 db.debts.insert(0, debt.clone());
             }
@@ -758,17 +774,23 @@ pub fn dispatch_action(state: &AppState, action: &str, payload: &str) -> Result<
         "pay_debt" => {
             let id = val.get("id").and_then(|v| v.as_str()).unwrap_or("");
             let amount = val.get("amount").and_then(|v| v.as_i64()).unwrap_or(0);
+            if amount <= 0 {
+                return Err("Nominal pembayaran harus lebih dari 0".into());
+            }
             {
                 let mut db = state.db.write().unwrap();
                 let today = Local::now().format("%Y-%m-%d").to_string();
                 let mut delta_info = None;
                 if let Some(d) = db.debts.iter_mut().find(|d| d.id == id) {
                     let pay = amount.min(d.remaining_amount).max(0);
+                    if pay <= 0 {
+                        return Err("Hutang/piutang sudah lunas".into());
+                    }
                     d.remaining_amount -= pay;
                     if d.remaining_amount == 0 {
                         d.is_paid = true;
                     }
-                    let wid = d.wallet_id.clone().unwrap_or_else(|| "w-bca".into());
+                    let wid = d.wallet_id.clone().unwrap_or_default();
                     d.payments.push(DebtPayment {
                         id: format!("dp-{}", &Uuid::new_v4().to_string()[..8]),
                         amount: pay,
@@ -776,8 +798,10 @@ pub fn dispatch_action(state: &AppState, action: &str, payload: &str) -> Result<
                         wallet_id: wid.clone(),
                         notes: "Pembayaran".into(),
                     });
-                    let signed = if d.debt_type == "owed_by_me" { -pay } else { pay };
-                    delta_info = Some((wid, signed));
+                    if !wid.is_empty() {
+                        let signed = if d.debt_type == "owed_by_me" { -pay } else { pay };
+                        delta_info = Some((wid, signed));
+                    }
                 }
                 if let Some((wid, signed)) = delta_info {
                     apply_wallet_delta(&mut db.wallets, &wid, signed);
@@ -798,21 +822,61 @@ pub fn dispatch_action(state: &AppState, action: &str, payload: &str) -> Result<
             Ok(json!({ "ok": true }))
         }
         "create_split" => {
-            let label = val.get("label").and_then(|v| v.as_str()).unwrap_or("Patungan").to_string();
-            let total = val.get("total").and_then(|v| v.as_i64()).unwrap_or(0);
+            let label = val
+                .get("label")
+                .and_then(|v| v.as_str())
+                .map(|s| s.trim())
+                .filter(|s| !s.is_empty())
+                .ok_or_else(|| "Judul patungan tidak boleh kosong".to_string())?
+                .to_string();
+            let items: Vec<SplitItem> = val
+                .get("items")
+                .and_then(|v| v.as_array())
+                .map(|arr| {
+                    arr.iter()
+                        .filter_map(|x| {
+                            let name = x.get("name").and_then(|v| v.as_str())?.trim();
+                            let amount = x.get("amount").and_then(|v| v.as_i64()).unwrap_or(0);
+                            if name.is_empty() || amount <= 0 {
+                                None
+                            } else {
+                                Some(SplitItem {
+                                    name: name.to_string(),
+                                    amount,
+                                })
+                            }
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+            let raw_total = val.get("total").and_then(|v| v.as_i64()).unwrap_or(0);
+            let total = if raw_total > 0 {
+                raw_total
+            } else {
+                items.iter().map(|i| i.amount).sum()
+            };
+            if total <= 0 {
+                return Err("Total patungan harus lebih dari 0".into());
+            }
             let parts: Vec<String> = val
                 .get("participants")
                 .and_then(|v| v.as_array())
-                .map(|arr| arr.iter().filter_map(|x| x.as_str().map(String::from)).collect())
+                .map(|arr| {
+                    arr.iter()
+                        .filter_map(|x| x.as_str().map(|s| s.trim().to_string()))
+                        .filter(|s| !s.is_empty())
+                        .collect()
+                })
                 .unwrap_or_default();
+            if parts.is_empty() {
+                return Err("Minimal 1 teman patungan diperlukan".into());
+            }
             let count = (parts.len() + 1).max(1) as i64;
             let share = total / count;
             let payer = state.db.read().unwrap().settings.full_name.clone();
             let mut members = vec![SplitMember { name: payer.clone(), amount: share, is_me: true, is_paid: true }];
             for p in parts {
-                if !p.trim().is_empty() {
-                    members.push(SplitMember { name: p.trim().to_string(), amount: share, is_me: false, is_paid: false });
-                }
+                members.push(SplitMember { name: p, amount: share, is_me: false, is_paid: false });
             }
             let split = SplitBill {
                 id: format!("sp-{}", &Uuid::new_v4().to_string()[..8]),
@@ -823,7 +887,7 @@ pub fn dispatch_action(state: &AppState, action: &str, payload: &str) -> Result<
                 category_id: "cat-food".into(),
                 share_token: Uuid::new_v4().to_string()[..8].to_string(),
                 members,
-                items: vec![],
+                items,
             };
             {
                 let mut db = state.db.write().unwrap();

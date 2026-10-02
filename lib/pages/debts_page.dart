@@ -199,40 +199,55 @@ class _DebtsPageState extends State<DebtsPage> {
 
   Future<void> _payDebt(MoneykuPalette palette, DebtItem d) async {
     final ctrl = TextEditingController(text: d.remainingAmount.toString());
+    String? err;
     await showMoneykuSheet<void>(
       context: context,
       palette: palette,
       title: 'Catat Pembayaran · ${d.personName}',
-      builder: (ctx) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          TextField(
-            controller: ctrl,
-            keyboardType: TextInputType.number,
-            style: TextStyle(color: palette.sheetFg, fontSize: 20, fontWeight: FontWeight.w800),
-            decoration: InputDecoration(
-              labelText: 'Nominal Pembayaran (Rp)',
-              filled: true,
-              fillColor: palette.sheetCard,
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextField(
+              controller: ctrl,
+              keyboardType: TextInputType.number,
+              onChanged: (_) {
+                if (err != null) setS(() => err = null);
+              },
+              style: TextStyle(color: palette.sheetFg, fontSize: 20, fontWeight: FontWeight.w800),
+              decoration: InputDecoration(
+                labelText: 'Nominal Pembayaran (Rp)',
+                errorText: err,
+                filled: true,
+                fillColor: palette.sheetCard,
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+              ),
             ),
-          ),
-          const SizedBox(height: 14),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: palette.accent,
-              foregroundColor: palette.accentOnColor,
-              padding: const EdgeInsets.symmetric(vertical: 15),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+            const SizedBox(height: 14),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: palette.accent,
+                foregroundColor: palette.accentOnColor,
+                padding: const EdgeInsets.symmetric(vertical: 15),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+              ),
+              onPressed: () {
+                final raw = ctrl.text.trim();
+                final parsed = raw.startsWith('-')
+                    ? 0
+                    : (int.tryParse(raw.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0);
+                if (parsed <= 0) {
+                  setS(() => err = 'Nominal pembayaran harus lebih dari Rp 0');
+                  return;
+                }
+                RustBridge.instance.call('pay_debt', {'id': d.id, 'amount': parsed});
+                widget.onRefresh();
+                Navigator.pop(ctx);
+              },
+              child: const Text('Konfirmasi Pembayaran', style: TextStyle(fontWeight: FontWeight.w800)),
             ),
-            onPressed: () {
-              RustBridge.instance.call('pay_debt', {'id': d.id, 'amount': int.tryParse(ctrl.text) ?? 0});
-              widget.onRefresh();
-              Navigator.pop(ctx);
-            },
-            child: const Text('Konfirmasi Pembayaran', style: TextStyle(fontWeight: FontWeight.w800)),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

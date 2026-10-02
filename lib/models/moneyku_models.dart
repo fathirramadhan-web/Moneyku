@@ -243,6 +243,7 @@ class SplitItemModel {
   final String payer;
   final String shareToken;
   final List<Map<String, dynamic>> members;
+  final List<Map<String, dynamic>> items;
 
   SplitItemModel({
     required this.id,
@@ -252,6 +253,7 @@ class SplitItemModel {
     required this.payer,
     required this.shareToken,
     required this.members,
+    this.items = const [],
   });
 
   factory SplitItemModel.fromJson(Map<String, dynamic> j) => SplitItemModel(
@@ -262,6 +264,7 @@ class SplitItemModel {
         payer: j['payer'] as String,
         shareToken: j['share_token'] as String? ?? '',
         members: List<Map<String, dynamic>>.from(j['members'] as List? ?? []),
+        items: List<Map<String, dynamic>>.from(j['items'] as List? ?? []),
       );
 }
 

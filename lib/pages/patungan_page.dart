@@ -31,7 +31,9 @@ class _PatunganPageState extends State<PatunganPage> {
     final menuItems = <Map<String, dynamic>>[];
     final itemNameCtrl = TextEditingController();
     final itemAmtCtrl = TextEditingController();
+    String? step1Error;
     String? step2Error;
+    String? step3Error;
 
     await showMoneykuSheet<void>(
       context: context,
@@ -92,9 +94,13 @@ class _PatunganPageState extends State<PatunganPage> {
                 const SizedBox(height: 6),
                 TextField(
                   controller: labelCtrl,
+                  onChanged: (_) {
+                    if (step1Error != null) setS(() => step1Error = null);
+                  },
                   style: TextStyle(color: palette.sheetFg),
                   decoration: InputDecoration(
                     hintText: 'Mis. Bakmi GM',
+                    errorText: step1Error,
                     filled: true,
                     fillColor: palette.sheetCard,
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
@@ -108,7 +114,16 @@ class _PatunganPageState extends State<PatunganPage> {
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
                   ),
-                  onPressed: () => setS(() => step = 2),
+                  onPressed: () {
+                    if (labelCtrl.text.trim().isEmpty) {
+                      setS(() => step1Error = 'Isi keperluan patungan terlebih dahulu');
+                      return;
+                    }
+                    setS(() {
+                      step1Error = null;
+                      step = 2;
+                    });
+                  },
                   child: const Text('Lanjut ke Rincian Menu', style: TextStyle(fontWeight: FontWeight.w800)),
                 ),
               ] else if (step == 2) ...[
@@ -224,10 +239,11 @@ class _PatunganPageState extends State<PatunganPage> {
                 const SizedBox(height: 6),
                 TextField(
                   controller: partsCtrl,
-                  onChanged: (_) => setS(() {}),
+                  onChanged: (_) => setS(() => step3Error = null),
                   style: TextStyle(color: palette.sheetFg),
                   decoration: InputDecoration(
                     hintText: 'Budi, Ani, Raka',
+                    errorText: step3Error,
                     filled: true,
                     fillColor: palette.sheetCard,
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
@@ -251,11 +267,23 @@ class _PatunganPageState extends State<PatunganPage> {
                       child: FilledButton(
                         style: FilledButton.styleFrom(backgroundColor: palette.accent, foregroundColor: palette.accentOnColor),
                         onPressed: () {
-                          if (labelCtrl.text.trim().isEmpty) return;
+                          if (labelCtrl.text.trim().isEmpty) {
+                            setS(() => step3Error = 'Judul patungan belum diisi');
+                            return;
+                          }
+                          if (totalVal <= 0) {
+                            setS(() => step3Error = 'Total patungan harus lebih dari Rp 0');
+                            return;
+                          }
+                          if (parsedParts.isEmpty) {
+                            setS(() => step3Error = 'Minimal 1 teman patungan diperlukan');
+                            return;
+                          }
                           RustBridge.instance.call('create_split', {
                             'label': labelCtrl.text.trim(),
                             'total': totalVal,
                             'participants': parsedParts,
+                            'items': menuItems,
                           });
                           widget.onRefresh();
                           Navigator.pop(ctx);
@@ -401,13 +429,16 @@ class _PatunganPageState extends State<PatunganPage> {
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(s.label, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: palette.sheetFg)),
-                                  Text('${s.date} · Dibayar ${s.payer}', style: TextStyle(fontSize: 12, color: palette.sheetMute)),
-                                ],
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(s.label, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: palette.sheetFg)),
+                                    Text('${s.date} · Dibayar ${s.payer}', overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: palette.sheetMute)),
+                                  ],
+                                ),
                               ),
+                              const SizedBox(width: 8),
                               Text(fmtRp(s.total, hidden: hidden),
                                   style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5, color: palette.sheetFg)),
                             ],
@@ -422,6 +453,29 @@ class _PatunganPageState extends State<PatunganPage> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
+                            if (sel.items.isNotEmpty) ...[
+                              Text('Rincian menu (${sel.items.length})',
+                                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: palette.sheetFg)),
+                              const SizedBox(height: 6),
+                              for (final item in sel.items)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 4),
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Expanded(
+                                        child: Text(item['name']?.toString() ?? '',
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(color: palette.sheetMute, fontSize: 13)),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Text(fmtRp((item['amount'] as num?)?.toInt() ?? 0, hidden: hidden),
+                                          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: palette.sheetFg)),
+                                    ],
+                                  ),
+                                ),
+                              Divider(height: 18, color: palette.sheetLine),
+                            ],
                             Text('Anggota · ${sel.label}',
                                 style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: palette.sheetFg)),
                             const SizedBox(height: 10),
