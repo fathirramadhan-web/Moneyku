@@ -510,7 +510,13 @@ pub fn dispatch_action(state: &AppState, action: &str, payload: &str) -> Result<
             Ok(json!({ "ok": true }))
         }
         "create_wallet" => {
-            let name = val.get("name").and_then(|v| v.as_str()).unwrap_or("Dompet").to_string();
+            let name = val
+                .get("name")
+                .and_then(|v| v.as_str())
+                .map(|s| s.trim())
+                .filter(|s| !s.is_empty())
+                .ok_or_else(|| "Nama dompet tidak boleh kosong".to_string())?
+                .to_string();
             let kind: WalletKind = serde_json::from_value(val.get("kind").cloned().unwrap_or(json!("bank"))).unwrap_or(WalletKind::Bank);
             let balance = val.get("balance").and_then(|v| v.as_i64()).unwrap_or(0);
             let mode = serde_json::from_value(val.get("mode").cloned().unwrap_or(json!("personal"))).unwrap_or(WorkspaceMode::Personal);
@@ -543,11 +549,21 @@ pub fn dispatch_action(state: &AppState, action: &str, payload: &str) -> Result<
         }
         "update_wallet" => {
             let id = val.get("id").and_then(|v| v.as_str()).unwrap_or("");
+            let next_name = match val.get("name") {
+                Some(v) if !v.is_null() => {
+                    let n = v.as_str().map(|s| s.trim()).unwrap_or("");
+                    if n.is_empty() {
+                        return Err("Nama dompet tidak boleh kosong".into());
+                    }
+                    Some(n.to_string())
+                }
+                _ => None,
+            };
             {
                 let mut db = state.db.write().unwrap();
                 if let Some(w) = db.wallets.iter_mut().find(|w| w.id == id) {
-                    if let Some(name) = val.get("name").and_then(|v| v.as_str()) {
-                        w.name = name.to_string();
+                    if let Some(name) = next_name {
+                        w.name = name;
                     }
                     if let Some(balance) = val.get("balance").and_then(|v| v.as_i64()) {
                         w.balance = balance;
@@ -682,13 +698,24 @@ pub fn dispatch_action(state: &AppState, action: &str, payload: &str) -> Result<
             Ok(json!({ "ok": true }))
         }
         "create_goal" => {
+            let name = val
+                .get("name")
+                .and_then(|v| v.as_str())
+                .map(|s| s.trim())
+                .filter(|s| !s.is_empty())
+                .ok_or_else(|| "Nama target tidak boleh kosong".to_string())?
+                .to_string();
+            let target_amount = val.get("target_amount").and_then(|v| v.as_i64()).unwrap_or(0);
+            if target_amount <= 0 {
+                return Err("Nominal target harus lebih dari 0".into());
+            }
             let goal = Goal {
                 id: format!("g-{}", &Uuid::new_v4().to_string()[..8]),
-                name: val.get("name").and_then(|v| v.as_str()).unwrap_or("Target").to_string(),
+                name,
                 icon: val.get("icon").and_then(|v| v.as_str()).unwrap_or("target").to_string(),
                 color: val.get("color").and_then(|v| v.as_str()).unwrap_or("#10B981").to_string(),
-                target_amount: val.get("target_amount").and_then(|v| v.as_i64()).unwrap_or(1_000_000),
-                current_amount: val.get("current_amount").and_then(|v| v.as_i64()).unwrap_or(0),
+                target_amount,
+                current_amount: val.get("current_amount").and_then(|v| v.as_i64()).unwrap_or(0).max(0),
                 locked_amount: 0,
                 deadline: val.get("deadline").and_then(|v| v.as_str()).unwrap_or("2027-12-31").to_string(),
                 wallet_id: None,
@@ -704,6 +731,9 @@ pub fn dispatch_action(state: &AppState, action: &str, payload: &str) -> Result<
         "contribute_goal" => {
             let id = val.get("id").and_then(|v| v.as_str()).unwrap_or("");
             let amount = val.get("amount").and_then(|v| v.as_i64()).unwrap_or(0);
+            if amount <= 0 {
+                return Err("Nominal setoran harus lebih dari 0".into());
+            }
             {
                 let mut db = state.db.write().unwrap();
                 if let Some(g) = db.goals.iter_mut().find(|g| g.id == id) {
@@ -1055,12 +1085,23 @@ pub fn dispatch_action(state: &AppState, action: &str, payload: &str) -> Result<
             Ok(json!({ "ok": true }))
         }
         "create_asset" => {
+            let name = val
+                .get("name")
+                .and_then(|v| v.as_str())
+                .map(|s| s.trim())
+                .filter(|s| !s.is_empty())
+                .ok_or_else(|| "Nama aset tidak boleh kosong".to_string())?
+                .to_string();
+            let current_value = val.get("current_value").and_then(|v| v.as_i64()).unwrap_or(0);
+            if current_value <= 0 {
+                return Err("Nilai aset harus lebih dari 0".into());
+            }
             let fa = FixedAsset {
                 id: format!("fa-{}", &Uuid::new_v4().to_string()[..8]),
-                name: val.get("name").and_then(|v| v.as_str()).unwrap_or("Aset").to_string(),
+                name,
                 category: val.get("category").and_then(|v| v.as_str()).unwrap_or("gold").to_string(),
-                purchase_price: val.get("purchase_price").and_then(|v| v.as_i64()).unwrap_or(0),
-                current_value: val.get("current_value").and_then(|v| v.as_i64()).unwrap_or(0),
+                purchase_price: val.get("purchase_price").and_then(|v| v.as_i64()).unwrap_or(current_value).max(0),
+                current_value,
                 purchase_date: Local::now().format("%Y-%m-%d").to_string(),
                 is_sold: false,
                 mode: parse_mode(val.get("mode").and_then(|v| v.as_str())),
@@ -1073,14 +1114,26 @@ pub fn dispatch_action(state: &AppState, action: &str, payload: &str) -> Result<
             Ok(serde_json::to_value(fa).unwrap())
         }
         "create_investment" => {
+            let name = val
+                .get("name")
+                .and_then(|v| v.as_str())
+                .map(|s| s.trim())
+                .filter(|s| !s.is_empty())
+                .ok_or_else(|| "Nama investasi tidak boleh kosong".to_string())?
+                .to_string();
+            let quantity = val.get("quantity").and_then(|v| v.as_f64()).unwrap_or(0.0);
+            let current_price = val.get("current_price").and_then(|v| v.as_i64()).unwrap_or(0);
+            if quantity <= 0.0 || current_price <= 0 {
+                return Err("Jumlah unit dan harga investasi harus lebih dari 0".into());
+            }
             let inv = Investment {
                 id: format!("inv-{}", &Uuid::new_v4().to_string()[..8]),
-                name: val.get("name").and_then(|v| v.as_str()).unwrap_or("Saham").to_string(),
+                name,
                 symbol: val.get("symbol").and_then(|v| v.as_str()).unwrap_or("BBCA").to_string(),
                 asset_type: val.get("asset_type").and_then(|v| v.as_str()).unwrap_or("stock").to_string(),
-                quantity: val.get("quantity").and_then(|v| v.as_f64()).unwrap_or(1.0),
-                avg_buy_price: val.get("avg_buy_price").and_then(|v| v.as_i64()).unwrap_or(0),
-                current_price: val.get("current_price").and_then(|v| v.as_i64()).unwrap_or(0),
+                quantity,
+                avg_buy_price: val.get("avg_buy_price").and_then(|v| v.as_i64()).unwrap_or(current_price).max(0),
+                current_price,
                 mode: parse_mode(val.get("mode").and_then(|v| v.as_str())),
             };
             {

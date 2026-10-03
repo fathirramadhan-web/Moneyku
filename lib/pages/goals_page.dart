@@ -145,18 +145,25 @@ class GoalsPage extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(vertical: 15),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
               ),
-              onPressed: () {
-                if (nameCtrl.text.trim().isEmpty) return;
-                RustBridge.instance.call('create_goal', {
-                  'name': nameCtrl.text.trim(),
-                  'icon': selIcon,
-                  'target_amount': int.tryParse(targetCtrl.text) ?? 1000000,
-                  'deadline': dateCtrl.text.trim().isEmpty ? '2027-12-31' : dateCtrl.text.trim(),
-                  'mode': mode,
-                });
-                onRefresh();
-                Navigator.pop(ctx);
-              },
+            onPressed: () {
+              final cleanName = nameCtrl.text.trim();
+              final target = int.tryParse(targetCtrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+              if (cleanName.isEmpty || target <= 0) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Isi nama target dan nominal lebih dari Rp 0')),
+                );
+                return;
+              }
+              RustBridge.instance.call('create_goal', {
+                'name': cleanName,
+                'icon': selIcon,
+                'target_amount': target,
+                'deadline': dateCtrl.text.trim().isEmpty ? '2027-12-31' : dateCtrl.text.trim(),
+                'mode': mode,
+              });
+              onRefresh();
+              Navigator.pop(ctx);
+            },
               child: const Text('Simpan Target', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
             ),
           ],
@@ -225,40 +232,55 @@ class GoalsPage extends StatelessWidget {
 
   Future<void> _contribute(BuildContext context, MoneykuPalette palette, GoalItem g) async {
     final ctrl = TextEditingController(text: '500000');
+    String? err;
     await showMoneykuSheet<void>(
       context: context,
       palette: palette,
       title: 'Nabung · ${g.name}',
-      builder: (ctx) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          TextField(
-            controller: ctrl,
-            keyboardType: TextInputType.number,
-            style: TextStyle(color: palette.sheetFg, fontSize: 20, fontWeight: FontWeight.w800),
-            decoration: InputDecoration(
-              labelText: 'Nominal Setoran (Rp)',
-              filled: true,
-              fillColor: palette.sheetCard,
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextField(
+              controller: ctrl,
+              keyboardType: TextInputType.number,
+              onChanged: (_) {
+                if (err != null) setS(() => err = null);
+              },
+              style: TextStyle(color: palette.sheetFg, fontSize: 20, fontWeight: FontWeight.w800),
+              decoration: InputDecoration(
+                labelText: 'Nominal Setoran (Rp)',
+                errorText: err,
+                filled: true,
+                fillColor: palette.sheetCard,
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+              ),
             ),
-          ),
-          const SizedBox(height: 14),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: palette.accent,
-              foregroundColor: palette.accentOnColor,
-              padding: const EdgeInsets.symmetric(vertical: 15),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+            const SizedBox(height: 14),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: palette.accent,
+                foregroundColor: palette.accentOnColor,
+                padding: const EdgeInsets.symmetric(vertical: 15),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+              ),
+              onPressed: () {
+                final raw = ctrl.text.trim();
+                final amt = raw.startsWith('-')
+                    ? 0
+                    : (int.tryParse(raw.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0);
+                if (amt <= 0) {
+                  setS(() => err = 'Nominal setoran harus lebih dari Rp 0');
+                  return;
+                }
+                RustBridge.instance.call('contribute_goal', {'id': g.id, 'amount': amt});
+                onRefresh();
+                Navigator.pop(ctx);
+              },
+              child: const Text('Tambah Tabungan', style: TextStyle(fontWeight: FontWeight.w800)),
             ),
-            onPressed: () {
-              RustBridge.instance.call('contribute_goal', {'id': g.id, 'amount': int.tryParse(ctrl.text) ?? 0});
-              onRefresh();
-              Navigator.pop(ctx);
-            },
-            child: const Text('Tambah Tabungan', style: TextStyle(fontWeight: FontWeight.w800)),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

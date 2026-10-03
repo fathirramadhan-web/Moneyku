@@ -59,6 +59,15 @@ class _WalletsPageState extends State<WalletsPage> {
     '#EC4899',
   ];
 
+  int _parseSignedAmount(String raw, {int fallback = 0}) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return fallback;
+    final neg = trimmed.startsWith('-');
+    final digits = int.tryParse(trimmed.replaceAll(RegExp(r'[^0-9]'), ''));
+    if (digits == null) return fallback;
+    return neg ? -digits : digits;
+  }
+
   Future<void> _openAddWalletWizard(MoneykuPalette palette) async {
     int step = 1;
     String query = '';
@@ -292,12 +301,14 @@ class _WalletsPageState extends State<WalletsPage> {
                 ),
                 onPressed: () {
                   if (nameCtrl.text.trim().isEmpty) return;
+                  final bal = _parseSignedAmount(balCtrl.text);
+                  final limit = _parseSignedAmount(limitCtrl.text, fallback: 10000000);
                   final created = RustBridge.instance.call('create_wallet', {
                     'name': nameCtrl.text.trim(),
                     'kind': kind,
-                    'balance': int.tryParse(balCtrl.text) ?? 0,
+                    'balance': bal,
                     'color': colorHex,
-                    'credit_limit': kind == 'credit_card' ? (int.tryParse(limitCtrl.text) ?? 10000000) : null,
+                    'credit_limit': kind == 'credit_card' ? limit : null,
                     'mode': widget.mode,
                   });
                   if (!includeInTotal && kind != 'credit_card' && created['id'] != null) {
@@ -438,69 +449,81 @@ class _WalletsPageState extends State<WalletsPage> {
   Future<void> _openWalletOptions(MoneykuPalette palette, WalletItem w) async {
     final nameCtrl = TextEditingController(text: w.name);
     final balCtrl = TextEditingController(text: w.balance.toString());
+    String? nameErr;
     await showMoneykuSheet<void>(
       context: context,
       palette: palette,
       title: 'Kelola · ${w.name}',
-      builder: (ctx) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          TextField(
-            controller: nameCtrl,
-            style: TextStyle(color: palette.sheetFg),
-            decoration: InputDecoration(
-              labelText: 'Nama Dompet',
-              filled: true,
-              fillColor: palette.sheetCard,
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
-            ),
-          ),
-          const SizedBox(height: 10),
-          TextField(
-            controller: balCtrl,
-            keyboardType: TextInputType.number,
-            style: TextStyle(color: palette.sheetFg),
-            decoration: InputDecoration(
-              labelText: 'Sesuaikan Saldo (Rp)',
-              filled: true,
-              fillColor: palette.sheetCard,
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
-            ),
-          ),
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(foregroundColor: GlassTokens.neg),
-                  onPressed: () {
-                    RustBridge.instance.call('delete_wallet', {'id': w.id});
-                    widget.onRefresh();
-                    Navigator.pop(ctx);
-                  },
-                  icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                  label: const Text('Hapus'),
-                ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextField(
+              controller: nameCtrl,
+              onChanged: (_) {
+                if (nameErr != null) setS(() => nameErr = null);
+              },
+              style: TextStyle(color: palette.sheetFg),
+              decoration: InputDecoration(
+                labelText: 'Nama Dompet',
+                errorText: nameErr,
+                filled: true,
+                fillColor: palette.sheetCard,
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: FilledButton(
-                  style: FilledButton.styleFrom(backgroundColor: palette.accent, foregroundColor: palette.accentOnColor),
-                  onPressed: () {
-                    RustBridge.instance.call('update_wallet', {
-                      'id': w.id,
-                      'name': nameCtrl.text.trim(),
-                      'balance': int.tryParse(balCtrl.text) ?? w.balance,
-                    });
-                    widget.onRefresh();
-                    Navigator.pop(ctx);
-                  },
-                  child: const Text('Simpan', style: TextStyle(fontWeight: FontWeight.w800)),
-                ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: balCtrl,
+              keyboardType: TextInputType.number,
+              style: TextStyle(color: palette.sheetFg),
+              decoration: InputDecoration(
+                labelText: 'Sesuaikan Saldo (Rp)',
+                filled: true,
+                fillColor: palette.sheetCard,
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
               ),
-            ],
-          ),
-        ],
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(foregroundColor: GlassTokens.neg),
+                    onPressed: () {
+                      RustBridge.instance.call('delete_wallet', {'id': w.id});
+                      widget.onRefresh();
+                      Navigator.pop(ctx);
+                    },
+                    icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                    label: const Text('Hapus'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(backgroundColor: palette.accent, foregroundColor: palette.accentOnColor),
+                    onPressed: () {
+                      final cleanName = nameCtrl.text.trim();
+                      if (cleanName.isEmpty) {
+                        setS(() => nameErr = 'Nama dompet tidak boleh kosong');
+                        return;
+                      }
+                      RustBridge.instance.call('update_wallet', {
+                        'id': w.id,
+                        'name': cleanName,
+                        'balance': _parseSignedAmount(balCtrl.text, fallback: w.balance),
+                      });
+                      widget.onRefresh();
+                      Navigator.pop(ctx);
+                    },
+                    child: const Text('Simpan', style: TextStyle(fontWeight: FontWeight.w800)),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

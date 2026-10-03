@@ -730,5 +730,105 @@ void main() {
       expect(find.text('Nasi Goreng'), findsOneWidget);
       expect(find.text('Es Teh'), findsOneWidget);
     });
+
+    testWidgets('E2E-09.4: Wallets, Goals & Assets validate inputs, parse formatted amounts, and clamp allocation percentages', (tester) async {
+      // Negative wallet balance must NOT cause -50000000% allocation on AssetsPage
+      final w = RustBridge.instance.call('create_wallet', {
+        'name': 'Dompet Minus',
+        'kind': 'bank',
+        'balance': -500000,
+        'mode': 'personal',
+      });
+      final g = RustBridge.instance.call('create_goal', {
+        'name': 'Laptop Baru',
+        'target_amount': 10000000,
+        'deadline': '2027-01-01',
+        'mode': 'personal',
+      });
+
+      // Backend validations must reject empty/non-positive values
+      expect(
+        () => RustBridge.instance.call('update_wallet', {'id': w['id'], 'name': '   '}),
+        throwsA(isA<StateError>()),
+      );
+      expect(
+        () => RustBridge.instance.call('create_goal', {'name': 'Bad', 'target_amount': 0, 'mode': 'personal'}),
+        throwsA(isA<StateError>()),
+      );
+      expect(
+        () => RustBridge.instance.call('contribute_goal', {'id': g['id'], 'amount': -50000}),
+        throwsA(isA<StateError>()),
+      );
+      expect(
+        () => RustBridge.instance.call('create_asset', {'name': 'Emas', 'purchase_price': 0, 'current_value': 0, 'mode': 'personal'}),
+        throwsA(isA<StateError>()),
+      );
+
+      // 1. AssetsPage with negative liquid balance must show 0%, NOT negative huge %
+      await pumpApp(tester);
+      await openJelajahAndGo(tester, 'Aset');
+      expect(find.textContaining('0% · 1 dompet'), findsOneWidget);
+
+      // Try creating Rp 0 asset -> inline error; then 2.500.000 -> succeeds
+      await tester.tap(find.byIcon(Icons.add_rounded).first);
+      await pumpUi(tester, 200);
+      await tester.enterText(find.widgetWithText(TextField, 'Nama Aset (mis. Emas Antam, Motor)'), 'Emas Antam');
+      await tester.enterText(find.widgetWithText(TextField, 'Nilai Sekarang (Rp)'), '0');
+      await tester.tap(find.text('Simpan'));
+      await pumpUi(tester, 200);
+      expect(find.textContaining('lebih dari Rp 0'), findsOneWidget);
+
+      await tester.enterText(find.widgetWithText(TextField, 'Nilai Sekarang (Rp)'), '2.500.000');
+      await pumpUi(tester, 150);
+      await tester.tap(find.text('Simpan'));
+      await pumpUi(tester, 250);
+      expect(find.text('Emas Antam'), findsOneWidget);
+      expect(find.text('Rp 2.500.000'), findsWidgets);
+
+      // Return to dock -> GoalsPage contribute rejects 0 and parses dot-formatted 250.000
+      await tester.ensureVisible(find.byIcon(Icons.arrow_back_rounded).first);
+      await tester.tap(find.byIcon(Icons.arrow_back_rounded).first);
+      await pumpUi(tester, 200);
+      await openJelajahAndGo(tester, 'Target');
+      await tester.ensureVisible(find.textContaining('Nabung'));
+      await tester.tap(find.textContaining('Nabung'));
+      await pumpUi(tester, 200);
+
+      await tester.enterText(find.widgetWithText(TextField, 'Nominal Setoran (Rp)'), '0');
+      await tester.tap(find.text('Tambah Tabungan'));
+      await pumpUi(tester, 200);
+      expect(find.textContaining('lebih dari Rp 0'), findsOneWidget);
+
+      await tester.enterText(find.widgetWithText(TextField, 'Nominal Setoran (Rp)'), '250.000');
+      await pumpUi(tester, 150);
+      await tester.tap(find.text('Tambah Tabungan'));
+      await pumpUi(tester, 250);
+      expect(find.textContaining('Rp 250.000'), findsWidgets);
+
+      // Return to dock -> WalletsPage rename rejects blank & updates formatted 1.250.000
+      await tester.ensureVisible(find.byIcon(Icons.arrow_back_rounded).first);
+      await tester.tap(find.byIcon(Icons.arrow_back_rounded).first);
+      await pumpUi(tester, 200);
+      await tester.tap(find.byTooltip('Dompet'));
+      await pumpUi(tester, 200);
+      await tester.tap(find.byIcon(Icons.north_east_rounded).first);
+      await pumpUi(tester, 200);
+
+      await tester.enterText(find.widgetWithText(TextField, 'Nama Dompet'), '   ');
+      await tester.tap(find.text('Simpan'));
+      await pumpUi(tester, 200);
+      expect(find.textContaining('Nama dompet'), findsOneWidget);
+
+      await tester.enterText(find.widgetWithText(TextField, 'Nama Dompet'), 'BCA Utama');
+      await tester.enterText(find.widgetWithText(TextField, 'Sesuaikan Saldo (Rp)'), '1.250.000');
+      await pumpUi(tester, 150);
+      await tester.tap(find.text('Simpan'));
+      await pumpUi(tester, 250);
+
+      final st = RustBridge.instance.call('get_state', {'mode': 'personal'});
+      final updated = (st['db']['wallets'] as List).firstWhere((x) => x['id'] == w['id']);
+      expect(updated['name'], 'BCA Utama');
+      expect(updated['balance'], 1250000);
+    });
   });
 }

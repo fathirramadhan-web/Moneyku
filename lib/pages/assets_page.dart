@@ -26,6 +26,7 @@ class AssetsPage extends StatelessWidget {
     final symCtrl = TextEditingController(text: 'BBCA');
     final valCtrl = TextEditingController();
     final qtyCtrl = TextEditingController(text: '1');
+    String? err;
 
     await showMoneykuSheet<void>(
       context: context,
@@ -38,7 +39,10 @@ class AssetsPage extends StatelessWidget {
             MoneykuSegmentedPill(
               items: const [('asset', 'Aset Tetap'), ('invest', 'Investasi')],
               value: kind,
-              onChanged: (v) => setS(() => kind = v),
+              onChanged: (v) => setS(() {
+                err = null;
+                kind = v;
+              }),
             ),
             const SizedBox(height: 12),
             TextField(
@@ -88,9 +92,13 @@ class AssetsPage extends StatelessWidget {
             TextField(
               controller: valCtrl,
               keyboardType: TextInputType.number,
+              onChanged: (_) {
+                if (err != null) setS(() => err = null);
+              },
               style: TextStyle(color: palette.sheetFg),
               decoration: InputDecoration(
                 labelText: kind == 'asset' ? 'Nilai Sekarang (Rp)' : 'Harga Per Unit (Rp)',
+                errorText: err,
                 filled: true,
                 fillColor: palette.sheetCard,
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
@@ -105,11 +113,23 @@ class AssetsPage extends StatelessWidget {
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
               ),
               onPressed: () {
-                if (nameCtrl.text.trim().isEmpty) return;
-                final v = int.tryParse(valCtrl.text) ?? 0;
+                final cleanName = nameCtrl.text.trim();
+                final rawVal = valCtrl.text.trim();
+                final v = rawVal.startsWith('-')
+                    ? 0
+                    : (int.tryParse(rawVal.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0);
+                final q = double.tryParse(qtyCtrl.text.replaceAll(',', '.')) ?? 0;
+                if (cleanName.isEmpty) {
+                  setS(() => err = 'Nama wajib diisi');
+                  return;
+                }
+                if (v <= 0 || (kind == 'invest' && q <= 0)) {
+                  setS(() => err = 'Nominal dan jumlah unit harus lebih dari Rp 0');
+                  return;
+                }
                 if (kind == 'asset') {
                   RustBridge.instance.call('create_asset', {
-                    'name': nameCtrl.text.trim(),
+                    'name': cleanName,
                     'category': 'gold',
                     'purchase_price': v,
                     'current_value': v,
@@ -117,10 +137,10 @@ class AssetsPage extends StatelessWidget {
                   });
                 } else {
                   RustBridge.instance.call('create_investment', {
-                    'name': nameCtrl.text.trim(),
+                    'name': cleanName,
                     'symbol': symCtrl.text.trim().toUpperCase(),
                     'asset_type': 'stock',
-                    'quantity': double.tryParse(qtyCtrl.text) ?? 1.0,
+                    'quantity': q,
                     'avg_buy_price': v,
                     'current_price': v,
                     'mode': mode,
@@ -146,10 +166,13 @@ class AssetsPage extends StatelessWidget {
     final fas = data.fixedAssets.where((f) => f['mode'] == mode).toList();
     final walletsCount = data.wallets.where((w) => w.mode == mode && !w.excludeFromBalance).length;
 
-    final gross = (rep.liquidAssets + rep.investmentAssets + rep.fixedAssetsValue).clamp(1, 1 << 60);
-    final liqPct = ((rep.liquidAssets / gross) * 100).round();
-    final invPct = ((rep.investmentAssets / gross) * 100).round();
-    final fixPct = ((rep.fixedAssetsValue / gross) * 100).round();
+    final liqPos = rep.liquidAssets.clamp(0, 1 << 60);
+    final invPos = rep.investmentAssets.clamp(0, 1 << 60);
+    final fixPos = rep.fixedAssetsValue.clamp(0, 1 << 60);
+    final gross = liqPos + invPos + fixPos;
+    final liqPct = gross > 0 ? ((liqPos / gross) * 100).round() : 0;
+    final invPct = gross > 0 ? ((invPos / gross) * 100).round() : 0;
+    final fixPct = gross > 0 ? ((fixPos / gross) * 100).round() : 0;
 
     return MoneykuHeroBackdrop(
       palette: palette,
