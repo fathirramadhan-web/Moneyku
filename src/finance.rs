@@ -136,6 +136,44 @@ pub fn moku_stage_for_streak(days: u32) -> (u32, &'static str) {
     }
 }
 
+fn parse_currency_token(raw: &str) -> Option<i64> {
+    let mut s = raw
+        .trim_matches(|c: char| matches!(c, '(' | ')' | '[' | ']' | ':' | ';' | '*'))
+        .trim()
+        .to_lowercase();
+    if let Some(rest) = s.strip_prefix("rp.") {
+        s = rest.trim().to_string();
+    } else if let Some(rest) = s.strip_prefix("rp") {
+        s = rest.trim().to_string();
+    } else if let Some(rest) = s.strip_prefix("idr") {
+        s = rest.trim().to_string();
+    }
+    if s.is_empty() || s.contains('/') || s.contains('-') || s.contains('%') || s.contains('@') {
+        return None;
+    }
+    if s.chars().any(|c| c.is_ascii_alphabetic()) {
+        return None;
+    }
+    if s.len() > 3 && (s.ends_with(",00") || s.ends_with(".00")) {
+        s.truncate(s.len() - 3);
+    }
+    let trimmed = s.trim_matches(|c: char| c == '.' || c == ',');
+    if trimmed.is_empty() || !trimmed.chars().all(|c| c.is_ascii_digit() || c == '.' || c == ',') {
+        return None;
+    }
+    let digits: String = trimmed.chars().filter(|c| c.is_ascii_digit()).collect();
+    let val = digits.parse::<i64>().ok()?;
+    if val > 100 && val < 500_000_000 {
+        Some(val)
+    } else {
+        None
+    }
+}
+
+fn extract_line_price(line: &str) -> Option<i64> {
+    line.split_whitespace().filter_map(parse_currency_token).last()
+}
+
 /// Extract merchant, total amount, and category from raw receipt OCR text or pasted receipt snippet.
 pub fn parse_receipt_text(raw: &str, today: &str) -> ParsedReceipt {
     let lines: Vec<&str> = raw
@@ -148,25 +186,37 @@ pub fn parse_receipt_text(raw: &str, today: &str) -> ParsedReceipt {
         .map(|s| (*s).to_string())
         .unwrap_or_else(|| "Merchant Struk".to_string());
 
-    let mut total_amount: i64 = 0;
+    let mut grand_total: i64 = 0;
+    let mut subtotal_val: i64 = 0;
     let mut max_amount: i64 = 0;
     for line in &lines {
         let lower = line.to_lowercase();
-        let digits: String = line.chars().filter(|c| c.is_ascii_digit()).collect();
-        if let Ok(val) = digits.parse::<i64>() {
-            if val > 100 && val < 500_000_000 {
-                if val > max_amount {
-                    max_amount = val;
-                }
-                if lower.contains("total") || lower.contains("grand") || lower.contains("bayar") {
-                    total_amount = val;
-                }
+        if let Some(val) = extract_line_price(line) {
+            let is_payment_line = lower.contains("tunai")
+                || lower.contains("cash")
+                || lower.contains("kembali")
+                || lower.contains("change");
+            if !is_payment_line && val > max_amount {
+                max_amount = val;
+            }
+            if lower.contains("subtotal") {
+                subtotal_val = val;
+            } else if lower.contains("grand")
+                || lower.contains("total")
+                || lower.contains("bayar")
+                || lower.contains("tagihan")
+            {
+                grand_total = val;
             }
         }
     }
-    if total_amount == 0 {
-        total_amount = max_amount;
-    }
+    let total_amount = if grand_total > 0 {
+        grand_total
+    } else if subtotal_val > 0 {
+        subtotal_val
+    } else {
+        max_amount
+    };
 
     let lower_all = raw.to_lowercase();
     let suggested_category_id = if lower_all.contains("kopi")
@@ -488,6 +538,18 @@ mod tests {
         assert_eq!(parsed.merchant, "KOPI SENJA");
         assert_eq!(parsed.amount, 86350);
         assert_eq!(parsed.suggested_category_id, "cat-food");
+    }
+
+    #[test]
+    fn test_receipt_parser_token_separation() {
+        let with_qty = "KOPI SENJA\nTOTAL (2 item) Rp 86.350";
+        assert_eq!(parse_receipt_text(with_qty, "2026-04-10").amount, 86350);
+
+        let no_total = "TOKO ABC\nEs Kopi x2 50.000\nRoti 15.000";
+        assert_eq!(parse_receipt_text(no_total, "2026-04-10").amount, 50000);
+
+        let with_date = "CAFE XYZ\n10/04/2026 GRAND TOTAL Rp 45.000,00\nTunai 100.000\nKembali 55.000";
+        assert_eq!(parse_receipt_text(with_date, "2026-04-10").amount, 45000);
     }
 
     #[test]

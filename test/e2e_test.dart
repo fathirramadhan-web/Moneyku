@@ -830,5 +830,22 @@ void main() {
       expect(updated['name'], 'BCA Utama');
       expect(updated['balance'], 1250000);
     });
+
+    test('E2E-12.1: moku_ocr parses individual currency tokens instead of concatenating all digits on a line', () {
+      final res1 = RustBridge.instance.call('moku_ocr', {
+        'raw_text': 'KOPI SENJA\nTOTAL (2 item) Rp 86.350',
+      });
+      expect(res1['amount'], 86350);
+
+      final res2 = RustBridge.instance.call('moku_ocr', {
+        'raw_text': 'TOKO ABC\nEs Kopi x2 50.000\nRoti 15.000',
+      });
+      expect(res2['amount'], 50000);
+
+      final res3 = RustBridge.instance.call('moku_ocr', {
+        'raw_text': 'CAFE XYZ\n10/04/2026 GRAND TOTAL Rp 45.000,00\nTunai 100.000\nKembali 55.000',
+      });
+      expect(res3['amount'], 45000);
+    });
   });
 }
