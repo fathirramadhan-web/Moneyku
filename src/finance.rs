@@ -483,11 +483,16 @@ pub fn generate_moku_reply(db: &AppDatabase, question: &str) -> String {
     }
 
     if q.contains("aman") || q.contains("budget") || q.contains("anggaran") {
+        let cashflow_str = if report.net_cashflow >= 0 {
+            format!("+Rp {}", format_idr(report.net_cashflow))
+        } else {
+            format!("-Rp {}", format_idr(-report.net_cashflow))
+        };
         return format!(
-            "Sisa anggaranmu memungkinkan belanja aman **Rp {}/hari** selama {} hari ke depan. Arus kas bersih bulan ini +Rp {}.",
+            "Sisa anggaranmu memungkinkan belanja aman **Rp {}/hari** selama {} hari ke depan. Arus kas bersih bulan ini {}.",
             format_idr(report.daily_safe_spend),
             report.remaining_days,
-            format_idr(report.net_cashflow)
+            cashflow_str
         );
     }
 

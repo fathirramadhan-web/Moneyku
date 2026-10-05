@@ -1,7 +1,7 @@
 use crate::finance::{compute_health_report, eval_math_expr, generate_moku_reply, parse_receipt_text};
 use crate::models::*;
 use crate::store::{default_seed, AppState};
-use chrono::Local;
+use chrono::{Local, NaiveDate};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use uuid::Uuid;
@@ -101,11 +101,53 @@ pub fn insert_transaction_inner(db: &mut AppDatabase, req: CreateTxReq) -> Trans
     if tx.approval_status == "approved" {
         apply_tx_wallet_effect(&mut db.wallets, &tx, 1);
         db.streak.xp += 15;
+        record_streak_activity(&mut db.streak, &tx.date);
     }
 
     db.transactions.insert(0, tx.clone());
     revoke_no_spend_if_personal_expense(db, &tx);
     tx
+}
+
+fn record_streak_activity(streak: &mut StreakState, date_str: &str) {
+    let Ok(dt) = NaiveDate::parse_from_str(date_str, "%Y-%m-%d") else {
+        return;
+    };
+    let today = Local::now().date_naive();
+    if dt > today + chrono::Duration::days(1) {
+        return;
+    }
+    match streak
+        .last_active_date
+        .as_deref()
+        .and_then(|s| NaiveDate::parse_from_str(s, "%Y-%m-%d").ok())
+    {
+        None => {
+            streak.current_streak = 1;
+            streak.total_days += 1;
+            streak.last_active_date = Some(date_str.to_string());
+        }
+        Some(_) if streak.current_streak == 0 => {
+            streak.current_streak = 1;
+            streak.total_days += 1;
+            streak.last_active_date = Some(date_str.to_string());
+        }
+        Some(prev) if dt == prev => return,
+        Some(prev) if dt < prev => return,
+        Some(prev) if dt == prev + chrono::Duration::days(1) => {
+            streak.current_streak += 1;
+            streak.total_days += 1;
+            streak.last_active_date = Some(date_str.to_string());
+        }
+        Some(_) => {
+            streak.current_streak = 1;
+            streak.total_days += 1;
+            streak.last_active_date = Some(date_str.to_string());
+        }
+    }
+    if streak.current_streak > streak.longest_streak {
+        streak.longest_streak = streak.current_streak;
+    }
 }
 
 fn revoke_no_spend_if_personal_expense(db: &mut AppDatabase, tx: &Transaction) {
@@ -487,6 +529,7 @@ pub fn dispatch_action(state: &AppState, action: &str, payload: &str) -> Result<
                         let tx = db.transactions[idx].clone();
                         apply_tx_wallet_effect(&mut db.wallets, &tx, 1);
                         db.streak.xp += 15;
+                        record_streak_activity(&mut db.streak, &tx.date);
                         revoke_no_spend_if_personal_expense(&mut db, &tx);
                     }
                 }
@@ -1151,7 +1194,7 @@ pub fn dispatch_action(state: &AppState, action: &str, payload: &str) -> Result<
                 .unwrap_or_else(|| Local::now().format("%Y-%m-%d").to_string());
             let mode = parse_mode(val.get("mode").and_then(|v| v.as_str()));
             let mut revoked_conflict: Option<(String, i64)> = None;
-            {
+            let current_streak = {
                 let mut db = state.db.write().unwrap();
                 if let Some(pos) = db.streak.no_spend_dates.iter().position(|d| d == &date) {
                     db.streak.no_spend_dates.remove(pos);
@@ -1163,10 +1206,12 @@ pub fn dispatch_action(state: &AppState, action: &str, payload: &str) -> Result<
                 }) {
                     revoked_conflict = Some((tx.description.clone(), tx.amount));
                 } else {
-                    db.streak.no_spend_dates.push(date);
+                    db.streak.no_spend_dates.push(date.clone());
                     db.streak.xp += 25;
+                    record_streak_activity(&mut db.streak, &date);
                 }
-            }
+                db.streak.current_streak
+            };
             if let Some((desc, amt)) = revoked_conflict {
                 return Err(format!(
                     "Ada {} (Rp {}) di tanggal itu, jadi tidak bisa ditandai tanpa belanja.",
@@ -1174,7 +1219,7 @@ pub fn dispatch_action(state: &AppState, action: &str, payload: &str) -> Result<
                 ));
             }
             state.save();
-            Ok(json!({ "ok": true }))
+            Ok(json!({ "ok": true, "current_streak": current_streak }))
         }
         "set_badge_showcase" => {
             let ids: Vec<String> = val
@@ -1198,6 +1243,7 @@ pub fn dispatch_action(state: &AppState, action: &str, payload: &str) -> Result<
             {
                 let mut db = state.db.write().unwrap();
                 db.streak.current_streak = 0;
+                db.streak.last_active_date = None;
             }
             state.save();
             Ok(json!({ "ok": true }))

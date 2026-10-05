@@ -209,6 +209,8 @@ pub struct StreakState {
     pub unlocked_badges: Vec<String>,
     #[serde(default)]
     pub showcase: Vec<String>,
+    #[serde(default)]
+    pub last_active_date: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

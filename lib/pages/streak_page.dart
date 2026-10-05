@@ -60,21 +60,21 @@ class _RaporSubject {
 const List<_StageDef> _kStages = [
   _StageDef(key: 'egg', label: 'Telur', rangeLabel: 'Lv1–3', minDays: 0, previewLevel: 1),
   _StageDef(key: 'baby', label: 'Bayi', rangeLabel: 'Lv4–6', minDays: 14, previewLevel: 4),
-  _StageDef(key: 'knight', label: 'Ksatria', rangeLabel: 'Lv7–9', minDays: 90, previewLevel: 7),
+  _StageDef(key: 'knight', label: 'Ksatria', rangeLabel: 'Lv7–9', minDays: 60, previewLevel: 7),
   _StageDef(key: 'king', label: 'Raja', rangeLabel: 'Lv10', minDays: 365, previewLevel: 10),
 ];
 
 const List<_LevelDef> _kLevels = [
-  _LevelDef(1, 'Hatchling', 0, 'egg'),
-  _LevelDef(2, 'Cracking', 3, 'egg'),
-  _LevelDef(3, 'Rumbling', 7, 'egg'),
-  _LevelDef(4, 'Toddler', 14, 'baby'),
-  _LevelDef(5, 'Explorer', 30, 'baby'),
-  _LevelDef(6, 'Grower', 60, 'baby'),
-  _LevelDef(7, 'Knight', 90, 'knight'),
-  _LevelDef(8, 'Noble', 120, 'knight'),
-  _LevelDef(9, 'Royal', 180, 'knight'),
-  _LevelDef(10, 'King', 365, 'king'),
+  _LevelDef(1, 'Telur Baru', 0, 'egg'),
+  _LevelDef(2, 'Mulai Retak', 3, 'egg'),
+  _LevelDef(3, 'Menetas', 7, 'egg'),
+  _LevelDef(4, 'Bayi Naga', 14, 'baby'),
+  _LevelDef(5, 'Penjaga Hemat', 21, 'baby'),
+  _LevelDef(6, 'Ksatria Muda', 30, 'baby'),
+  _LevelDef(7, 'Ksatria Emas', 60, 'knight'),
+  _LevelDef(8, 'Master Arus Kas', 90, 'knight'),
+  _LevelDef(9, 'Legenda Finansial', 180, 'knight'),
+  _LevelDef(10, 'Raja Finansial', 365, 'king'),
 ];
 
 const int _kKkm = 65;
@@ -161,7 +161,7 @@ class _StreakPageState extends State<StreakPage> {
     final ymPrefix = '${now.year}-${now.month.toString().padLeft(2, '0')}';
     final monthName = _kMonthsId[now.month - 1];
     final streakDays = (st['current_streak'] as num?)?.toInt() ?? 0;
-    final levelDef = _levelForDays(math.max(streakDays, (rep.mokuLevel - 1) * 3));
+    final levelDef = _levelForDays(streakDays);
     final currentStageIndex = math.max(0, _kStages.indexWhere((s) => s.key == levelDef.stageKey));
     final nextStage = currentStageIndex + 1 < _kStages.length ? _kStages[currentStageIndex + 1] : null;
     final daysToNext = nextStage != null ? math.max(0, nextStage.minDays - streakDays) : 0;
@@ -245,12 +245,13 @@ class _StreakPageState extends State<StreakPage> {
     final savingsScore = (rep.savingsRatePct * 3.5).round().clamp(0, 100);
 
     int goalScore = 70;
-    if (data.goals.isNotEmpty) {
+    final modeGoals = data.goals.where((g) => g.mode == widget.mode).toList();
+    if (modeGoals.isNotEmpty) {
       double totalPct = 0;
-      for (final g in data.goals) {
+      for (final g in modeGoals) {
         totalPct += g.targetAmount > 0 ? (g.currentAmount * 100.0 / g.targetAmount).clamp(0.0, 100.0) : 100.0;
       }
-      goalScore = (totalPct / data.goals.length).round().clamp(0, 100);
+      goalScore = (totalPct / modeGoals.length).round().clamp(0, 100);
     }
 
     int budgetScore = 70;
@@ -316,13 +317,14 @@ class _StreakPageState extends State<StreakPage> {
 
   void _toggleNoSpendDate(BuildContext context, String dateStr, bool alreadyMarked, int newStreakDays) {
     try {
-      RustBridge.instance.call('toggle_no_spend', {'date': dateStr, 'mode': widget.mode});
+      final res = RustBridge.instance.call('toggle_no_spend', {'date': dateStr, 'mode': widget.mode});
       onRefresh();
+      final actualStreak = (res['current_streak'] as num?)?.toInt() ?? newStreakDays;
       final msg = alreadyMarked
           ? 'Tersimpan. Tanda tanpa belanja dicabut.'
           : (dateStr == DateTime.now().toIso8601String().substring(0, 10)
-              ? 'Hari ini terhitung. Streak $newStreakDays hari.'
-              : '${_formatDateLongId(dateStr)} ditandai. Streak $newStreakDays hari.');
+              ? 'Hari ini terhitung. Streak $actualStreak hari.'
+              : '${_formatDateLongId(dateStr)} ditandai. Streak $actualStreak hari.');
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
@@ -716,7 +718,7 @@ class _StreakPageState extends State<StreakPage> {
     final streakDays = (st['current_streak'] as num?)?.toInt() ?? 0;
     final shields = (st['shields_available'] as num?)?.toInt() ?? 0;
 
-    final levelDef = _levelForDays(math.max(streakDays, (rep.mokuLevel - 1) * 3));
+    final levelDef = _levelForDays(streakDays);
     final currentStageIndex = math.max(0, _kStages.indexWhere((s) => s.key == levelDef.stageKey));
     final nextStage = currentStageIndex + 1 < _kStages.length ? _kStages[currentStageIndex + 1] : null;
     final currStageMin = _kStages[currentStageIndex].minDays;

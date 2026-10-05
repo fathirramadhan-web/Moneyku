@@ -847,5 +847,76 @@ void main() {
       });
       expect(res3['amount'], 45000);
     });
+
+    testWidgets('E2E-07 & E2E-12.2: Moku AI formats negative cashflow properly, streak advances on active days, and StreakPage matches Rust levels', (tester) async {
+      final w = RustBridge.instance.call('create_wallet', {
+        'name': 'BCA',
+        'kind': 'bank',
+        'balance': 2000000,
+        'mode': 'personal',
+      });
+      final now = DateTime.now();
+      final today = now.toIso8601String().substring(0, 10);
+      final yesterday = now.subtract(const Duration(days: 1)).toIso8601String().substring(0, 10);
+
+      // Yesterday expense + Today income/expense -> streak progresses 1 -> 2 and net cashflow = -200k
+      RustBridge.instance.call('create_tx', {
+        'tx_type': 'income',
+        'amount': 300000,
+        'date': yesterday,
+        'description': 'Bonus',
+        'category_id': 'cat-salary',
+        'wallet_id': w['id'],
+        'mode': 'personal',
+      });
+      var st = RustBridge.instance.call('get_state', {'mode': 'personal'});
+      expect(st['db']['streak']['current_streak'], 1);
+      expect(st['db']['streak']['total_days'], 1);
+
+      RustBridge.instance.call('create_tx', {
+        'tx_type': 'expense',
+        'amount': 500000,
+        'date': today,
+        'description': 'Belanja',
+        'category_id': 'cat-shop',
+        'wallet_id': w['id'],
+        'mode': 'personal',
+      });
+      st = RustBridge.instance.call('get_state', {'mode': 'personal'});
+      expect(st['db']['streak']['current_streak'], 2);
+      expect(st['db']['streak']['longest_streak'], 2);
+      expect(st['db']['streak']['total_days'], 2);
+
+      // Moku AI negative cashflow must render '-Rp 200.000', never '+Rp -200.000'
+      final chatRes = RustBridge.instance.call('moku_chat', {'message': 'apakah budget bulan ini aman?'});
+      final reply = chatRes['content'] as String;
+      expect(reply, contains('-Rp 200.000'));
+      expect(reply.contains('+Rp -'), false);
+
+      // Verify reset_streak resets streak & consecutive 21 days yields Lv.5 matching Rust moku_level == 5
+      RustBridge.instance.call('reset_streak');
+      st = RustBridge.instance.call('get_state', {'mode': 'personal'});
+      expect(st['db']['streak']['current_streak'], 0);
+      RustBridge.instance.call('toggle_no_spend', {
+        'date': now.subtract(const Duration(days: 22)).toIso8601String().substring(0, 10),
+        'mode': 'personal',
+      });
+      st = RustBridge.instance.call('get_state', {'mode': 'personal'});
+      expect(st['db']['streak']['current_streak'], 1);
+
+      for (int daysAgo = 21; daysAgo >= 2; daysAgo--) {
+        RustBridge.instance.call('toggle_no_spend', {
+          'date': now.subtract(Duration(days: daysAgo)).toIso8601String().substring(0, 10),
+          'mode': 'personal',
+        });
+      }
+      st = RustBridge.instance.call('get_state', {'mode': 'personal'});
+      expect(st['db']['streak']['current_streak'], 21);
+      expect(st['report']['moku_level'], 5);
+      await pumpApp(tester);
+      await tester.tap(find.textContaining('hari').first);
+      await pumpUi(tester, 200);
+      expect(find.text('Lv5 · Penjaga Hemat'), findsOneWidget);
+    });
   });
 }

@@ -179,6 +179,7 @@ pub fn default_seed() -> AppDatabase {
             no_spend_dates: vec![],
             unlocked_badges: vec![],
             showcase: vec![],
+            last_active_date: None,
         },
         moku_messages: vec![MokuMessage {
             id: "sm-welcome".into(),
