@@ -36,6 +36,17 @@ class _TransactionsPageState extends State<TransactionsPage> {
   final Set<String> _selectedIds = {};
 
   @override
+  void didUpdateWidget(covariant TransactionsPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.mode != widget.mode) {
+      _filter = 'all';
+      _search = '';
+      _selectMode = false;
+      _selectedIds.clear();
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final palette = MoneykuPalette.fromSettings(widget.data.settings);
     final hidden = widget.data.settings['balance_hidden'] == true;

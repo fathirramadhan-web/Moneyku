@@ -59,6 +59,20 @@ class _DashboardPageState extends State<DashboardPage> {
     _startTicker();
   }
 
+  @override
+  void didUpdateWidget(covariant DashboardPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.mode != widget.mode) {
+      _filterWalletId = null;
+      _filterCategoryId = null;
+      _selectMode = false;
+      _selectedIds.clear();
+    }
+    if (oldWidget.data.wallets.isNotEmpty && widget.data.wallets.isEmpty) {
+      _dismissNoSpend = false;
+    }
+  }
+
   void _startTicker() {
     _tickerTimer?.cancel();
     _tickerTimer = Timer.periodic(const Duration(milliseconds: 55), (_) {

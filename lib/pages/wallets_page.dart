@@ -31,6 +31,15 @@ class _WalletsPageState extends State<WalletsPage> {
   String? _selectedId;
   bool _flipped = false;
 
+  @override
+  void didUpdateWidget(covariant WalletsPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.mode != widget.mode) {
+      _selectedId = null;
+      _flipped = false;
+    }
+  }
+
   static const _presets = [
     ('Tunai', 'cash', '#16A34A', 'Rp'),
     ('BCA', 'bank', '#0369A1', 'BCA'),

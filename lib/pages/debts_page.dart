@@ -28,6 +28,15 @@ class _DebtsPageState extends State<DebtsPage> {
   bool _showArchived = false;
   String? _selectedId;
 
+  @override
+  void didUpdateWidget(covariant DebtsPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.mode != widget.mode) {
+      _selectedId = null;
+      _showArchived = false;
+    }
+  }
+
   Future<void> _openAddDebt(MoneykuPalette palette) async {
     final nameCtrl = TextEditingController();
     final amtCtrl = TextEditingController();

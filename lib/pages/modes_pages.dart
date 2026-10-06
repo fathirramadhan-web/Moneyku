@@ -109,7 +109,7 @@ class CoupleReviewPage extends StatelessWidget {
   }
 }
 
-class CoupleTeamPage extends StatelessWidget {
+class CoupleTeamPage extends StatefulWidget {
   final MoneykuStateData data;
   final VoidCallback onBack;
   final VoidCallback onRefresh;
@@ -117,10 +117,42 @@ class CoupleTeamPage extends StatelessWidget {
   const CoupleTeamPage({super.key, required this.data, required this.onBack, required this.onRefresh});
 
   @override
+  State<CoupleTeamPage> createState() => _CoupleTeamPageState();
+}
+
+class _CoupleTeamPageState extends State<CoupleTeamPage> {
+  late TextEditingController _nameCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameCtrl = TextEditingController(text: widget.data.couple['name']?.toString() ?? '');
+  }
+
+  @override
+  void didUpdateWidget(covariant CoupleTeamPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final nextName = widget.data.couple['name']?.toString() ?? '';
+    if (oldWidget.data.couple['name'] != widget.data.couple['name'] && _nameCtrl.text != nextName) {
+      _nameCtrl.text = nextName;
+    }
+  }
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final palette = MoneykuPalette.fromSettings(data.settings);
-    final members = List<Map<String, dynamic>>.from(data.couple['members'] as List? ?? []);
-    final nameCtrl = TextEditingController(text: data.couple['name']?.toString() ?? '');
+    final palette = MoneykuPalette.fromSettings(widget.data.settings);
+    final members = List<Map<String, dynamic>>.from(widget.data.couple['members'] as List? ?? []);
+    final inviteCode = widget.data.couple['invite_code']?.toString().trim() ?? '';
+    final expiresAt = widget.data.couple['expires_at']?.toString().trim() ?? '';
+    final subtitle = inviteCode.isEmpty && expiresAt.isEmpty
+        ? 'Atur nama ruang & undang pasanganmu'
+        : 'Kode Undangan: ${inviteCode.isEmpty ? "Belum dibuat" : inviteCode}${expiresAt.isEmpty ? "" : " · Aktif s/d $expiresAt"}';
 
     return MoneykuHeroBackdrop(
       palette: palette,
@@ -133,7 +165,7 @@ class CoupleTeamPage extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 18),
               child: Row(
                 children: [
-                  MoneykuCircleBtn(icon: Icons.arrow_back_rounded, bg: palette.heroSurface, fg: palette.heroFg, onTap: onBack),
+                  MoneykuCircleBtn(icon: Icons.arrow_back_rounded, bg: palette.heroSurface, fg: palette.heroFg, onTap: widget.onBack),
                   Expanded(
                     child: Text('Ruang Couple',
                         textAlign: TextAlign.center,
@@ -149,11 +181,10 @@ class CoupleTeamPage extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(data.couple['name']?.toString() ?? 'Ruang Bersama',
+                  Text(widget.data.couple['name']?.toString() ?? 'Ruang Bersama',
                       style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: palette.heroFg)),
                   const SizedBox(height: 4),
-                  Text('Kode Undangan: ${data.couple['invite_code']} · Aktif s/d ${data.couple['expires_at']}',
-                      style: TextStyle(fontSize: 13, color: palette.heroMute)),
+                  Text(subtitle, style: TextStyle(fontSize: 13, color: palette.heroMute)),
                 ],
               ),
             ),
@@ -165,37 +196,44 @@ class CoupleTeamPage extends StatelessWidget {
                 children: [
                   Text('Anggota Pasangan', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17, color: palette.sheetFg)),
                   const SizedBox(height: 10),
-                  for (final m in members)
+                  if (members.isEmpty)
                     Container(
-                      margin: const EdgeInsets.only(bottom: 8),
-                      padding: const EdgeInsets.all(14),
+                      padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
                       decoration: BoxDecoration(color: palette.sheetCard, borderRadius: BorderRadius.circular(18)),
-                      child: Row(
-                        children: [
-                          CircleAvatar(
-                            backgroundColor: palette.accent.withValues(alpha: 0.2),
-                            child: MoneykuCustomIcon(
-                              iconKey: m['avatar']?.toString() ?? 'person',
-                              size: 20,
-                              color: palette.accent,
+                      child: Text('Belum ada anggota pasangan terhubung.', style: TextStyle(color: palette.sheetMute)),
+                    )
+                  else
+                    for (final m in members)
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 8),
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(color: palette.sheetCard, borderRadius: BorderRadius.circular(18)),
+                        child: Row(
+                          children: [
+                            CircleAvatar(
+                              backgroundColor: palette.accent.withValues(alpha: 0.2),
+                              child: MoneykuCustomIcon(
+                                iconKey: m['avatar']?.toString() ?? 'person',
+                                size: 20,
+                                color: palette.accent,
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(m['name'].toString(), style: TextStyle(fontWeight: FontWeight.w800, color: palette.sheetFg)),
-                                Text(m['role'].toString().toUpperCase(), style: TextStyle(fontSize: 11, color: palette.sheetMute)),
-                              ],
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(m['name'].toString(), style: TextStyle(fontWeight: FontWeight.w800, color: palette.sheetFg)),
+                                  Text(m['role'].toString().toUpperCase(), style: TextStyle(fontSize: 11, color: palette.sheetMute)),
+                                ],
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
                   const SizedBox(height: 12),
                   TextField(
-                    controller: nameCtrl,
+                    controller: _nameCtrl,
                     style: TextStyle(color: palette.sheetFg),
                     decoration: InputDecoration(
                       labelText: 'Ubah Nama Ruang Bersama',
@@ -213,8 +251,18 @@ class CoupleTeamPage extends StatelessWidget {
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
                     ),
                     onPressed: () {
-                      RustBridge.instance.call('update_couple', {'name': nameCtrl.text.trim()});
-                      onRefresh();
+                      final next = _nameCtrl.text.trim();
+                      if (next.isEmpty) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('Nama ruang bersama tidak boleh kosong')),
+                        );
+                        return;
+                      }
+                      RustBridge.instance.call('update_couple', {'name': next});
+                      widget.onRefresh();
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Nama ruang bersama diperbarui')),
+                      );
                     },
                     child: const Text('Simpan Nama Ruang', style: TextStyle(fontWeight: FontWeight.w800)),
                   ),
@@ -388,26 +436,43 @@ class BusinessPrivePage extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  for (final tx in prives)
+                  if (prives.isEmpty)
                     Container(
-                      margin: const EdgeInsets.only(bottom: 10),
-                      padding: const EdgeInsets.all(14),
+                      padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 16),
                       decoration: BoxDecoration(color: palette.sheetCard, borderRadius: BorderRadius.circular(18)),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      child: Column(
                         children: [
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(tx.description, style: TextStyle(fontWeight: FontWeight.w700, color: palette.sheetFg)),
-                              Text(tx.date, style: TextStyle(fontSize: 12, color: palette.sheetMute)),
-                            ],
-                          ),
-                          Text(fmtSignedRp(tx.amount, tx.txType, hidden: hidden),
-                              style: TextStyle(fontWeight: FontWeight.w800, color: palette.negColor)),
+                          Icon(Icons.swap_horiz_rounded, size: 38, color: palette.sheetMute),
+                          const SizedBox(height: 8),
+                          Text('Belum ada transaksi prive pemilik',
+                              style: TextStyle(fontWeight: FontWeight.w700, color: palette.sheetFg)),
                         ],
                       ),
-                    ),
+                    )
+                  else
+                    for (final tx in prives)
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 10),
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(color: palette.sheetCard, borderRadius: BorderRadius.circular(18)),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(tx.description, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w700, color: palette.sheetFg)),
+                                  Text(tx.date, style: TextStyle(fontSize: 12, color: palette.sheetMute)),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(fmtSignedRp(tx.amount, tx.txType, hidden: hidden),
+                                style: TextStyle(fontWeight: FontWeight.w800, color: palette.negColor)),
+                          ],
+                        ),
+                      ),
                 ],
               ),
             ),
@@ -512,8 +577,14 @@ class BusinessTeamPage extends StatelessWidget {
                 children: [
                   Text(data.business['name']?.toString() ?? 'Bisnis',
                       style: TextStyle(fontSize: 25, fontWeight: FontWeight.w800, color: palette.heroFg)),
-                  Text('Paket ${data.business['tier']} · Aktif s/d ${data.business['expires_at']}',
-                      style: TextStyle(fontSize: 13, color: palette.heroMute)),
+                  Text(
+                    () {
+                      final tier = data.business['tier']?.toString().trim() ?? 'Free';
+                      final exp = data.business['expires_at']?.toString().trim() ?? '';
+                      return 'Paket $tier${exp.isEmpty ? "" : " · Aktif s/d $exp"}';
+                    }(),
+                    style: TextStyle(fontSize: 13, color: palette.heroMute),
+                  ),
                 ],
               ),
             ),
@@ -523,37 +594,55 @@ class BusinessTeamPage extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  for (final m in members)
+                  if (members.isEmpty)
                     Container(
-                      margin: const EdgeInsets.only(bottom: 10),
-                      padding: const EdgeInsets.all(14),
+                      padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 16),
                       decoration: BoxDecoration(color: palette.sheetCard, borderRadius: BorderRadius.circular(18)),
-                      child: Row(
-                        children: [
-                          CircleAvatar(
-                            backgroundColor: palette.accent.withValues(alpha: 0.2),
-                            child: Text(m['name'].toString().substring(0, 1).toUpperCase(),
-                                style: TextStyle(fontWeight: FontWeight.w800, color: palette.sheetFg)),
+                      child: Text('Belum ada anggota tim yang diundang.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: palette.sheetMute)),
+                    )
+                  else
+                    for (final m in members)
+                      Builder(builder: (_) {
+                        final mName = m['name']?.toString().trim() ?? '';
+                        final avatarInitial = mName.isNotEmpty ? mName[0].toUpperCase() : '?';
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 10),
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(color: palette.sheetCard, borderRadius: BorderRadius.circular(18)),
+                          child: Row(
+                            children: [
+                              CircleAvatar(
+                                backgroundColor: palette.accent.withValues(alpha: 0.2),
+                                child: Text(avatarInitial,
+                                    style: TextStyle(fontWeight: FontWeight.w800, color: palette.sheetFg)),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(mName.isEmpty ? 'Anggota' : mName,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(fontWeight: FontWeight.w800, color: palette.sheetFg)),
+                                    Text(m['email']?.toString() ?? '',
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(fontSize: 12, color: palette.sheetMute)),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                decoration: BoxDecoration(color: palette.sheetBg, borderRadius: BorderRadius.circular(999)),
+                                child: Text((m['role']?.toString() ?? 'staff').toUpperCase(),
+                                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: palette.sheetFg)),
+                              ),
+                            ],
                           ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(m['name'].toString(), style: TextStyle(fontWeight: FontWeight.w800, color: palette.sheetFg)),
-                                Text(m['email'].toString(), style: TextStyle(fontSize: 12, color: palette.sheetMute)),
-                              ],
-                            ),
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                            decoration: BoxDecoration(color: palette.sheetBg, borderRadius: BorderRadius.circular(999)),
-                            child: Text(m['role'].toString().toUpperCase(),
-                                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: palette.sheetFg)),
-                          ),
-                        ],
-                      ),
-                    ),
+                        );
+                      }),
                 ],
               ),
             ),

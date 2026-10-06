@@ -918,5 +918,91 @@ void main() {
       await pumpUi(tester, 200);
       expect(find.text('Lv5 · Penjaga Hemat'), findsOneWidget);
     });
+
+    testWidgets('E2E-11.2: Mode switches clear stale filters and Couple/Business views render safely without blank labels or crashes', (tester) async {
+      final pw = RustBridge.instance.call('create_wallet', {
+        'name': 'Dompet Pribadi',
+        'kind': 'bank',
+        'balance': 1000000,
+        'mode': 'personal',
+      });
+      final cw = RustBridge.instance.call('create_wallet', {
+        'name': 'Dompet Couple',
+        'kind': 'bank',
+        'balance': 2000000,
+        'mode': 'couple',
+      });
+      final today = DateTime.now().toIso8601String().substring(0, 10);
+      RustBridge.instance.call('create_tx', {
+        'tx_type': 'expense',
+        'amount': 20000,
+        'date': today,
+        'description': 'Belanja Pribadi',
+        'wallet_id': pw['id'],
+        'mode': 'personal',
+      });
+      RustBridge.instance.call('create_tx', {
+        'tx_type': 'expense',
+        'amount': 80000,
+        'date': today,
+        'description': 'Makan Couple',
+        'wallet_id': cw['id'],
+        'mode': 'couple',
+      });
+      // Edge case: member with empty name in Business must not crash BusinessTeamPage substring(0, 1)
+      RustBridge.instance.call('add_business_member', {
+        'name': '',
+        'email': 'anon@bisnis.id',
+        'role': 'staff',
+      });
+
+      await pumpApp(tester);
+      // Enable selection mode / verify Personal item, then switch to Couple mode -> stale selection/filters must clear
+      expect(find.text('Belanja Pribadi'), findsOneWidget);
+      await tester.ensureVisible(find.text('Pilih'));
+      await tester.tap(find.text('Pilih'));
+      await pumpUi(tester, 150);
+      expect(find.text('Batal'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Jelajah'));
+      await pumpUi(tester, 200);
+      await tester.tap(find.text('Ganti'));
+      await pumpUi(tester, 200);
+      await tester.tap(find.textContaining('Couple').last);
+      await pumpUi(tester, 250);
+      expect(find.text('Makan Couple'), findsOneWidget);
+      expect(find.text('Batal'), findsNothing);
+
+      // CoupleTeamPage: must not render blank 'Kode Undangan:  · Aktif s/d '
+      await openJelajahAndGo(tester, 'Ruang Couple');
+      expect(find.textContaining('· Aktif s/d '), findsNothing);
+      await tester.enterText(find.widgetWithText(TextField, 'Ubah Nama Ruang Bersama'), 'Keluarga Harmonis');
+      await tester.ensureVisible(find.text('Simpan Nama Ruang'));
+      await tester.tap(find.text('Simpan Nama Ruang'));
+      await pumpUi(tester, 250);
+      expect(find.text('Keluarga Harmonis'), findsWidgets);
+      expect(find.text('Nama ruang bersama diperbarui'), findsOneWidget);
+      ScaffoldMessenger.of(tester.element(find.byType(Scaffold).last)).removeCurrentSnackBar();
+      await tester.ensureVisible(find.byIcon(Icons.arrow_back_rounded).first);
+      await tester.tap(find.byIcon(Icons.arrow_back_rounded).first);
+      await pumpUi(tester, 200);
+
+      // Switch to Business mode -> check Prive Pemilik empty state & Tim & Peran no RangeError
+      await tester.tap(find.byTooltip('Jelajah'));
+      await pumpUi(tester, 200);
+      await tester.tap(find.text('Ganti'));
+      await pumpUi(tester, 200);
+      await tester.tap(find.textContaining('Bisnis').last);
+      await pumpUi(tester, 250);
+
+      await openJelajahAndGo(tester, 'Prive Pemilik');
+      expect(find.textContaining('Belum ada transaksi prive'), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.arrow_back_rounded).first);
+      await pumpUi(tester, 200);
+
+      await openJelajahAndGo(tester, 'Tim & Peran');
+      expect(find.text('?'), findsOneWidget, reason: 'Empty member name must fallback safely without RangeError');
+      expect(find.textContaining('· Aktif s/d '), findsNothing);
+    });
   });
 }

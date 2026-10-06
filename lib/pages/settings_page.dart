@@ -43,6 +43,18 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   @override
+  void didUpdateWidget(covariant SettingsPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.data.settings != widget.data.settings) {
+      final s = widget.data.settings;
+      _nameCtrl.text = s['full_name']?.toString() ?? '';
+      _emailCtrl.text = s['email']?.toString() ?? '';
+      _paydayCtrl.text = (s['payday'] ?? 25).toString();
+      _pinCtrl.text = s['pin_code']?.toString() ?? '123456';
+    }
+  }
+
+  @override
   void dispose() {
     _nameCtrl.dispose();
     _emailCtrl.dispose();

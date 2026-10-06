@@ -46,6 +46,7 @@ class _ReportsPageState extends State<ReportsPage> {
   void initState() {
     super.initState();
     _subtab = widget.initialTab;
+    _noteCtrl = TextEditingController();
     _loadNote();
   }
 
@@ -59,6 +60,8 @@ class _ReportsPageState extends State<ReportsPage> {
       _loadNote();
       _selectedCalDay = _pendingCalDay;
       _pendingCalDay = null;
+    } else if (oldWidget.data.monthlyNotes.isNotEmpty && widget.data.monthlyNotes.isEmpty) {
+      _loadNote();
     }
   }
 
@@ -68,7 +71,7 @@ class _ReportsPageState extends State<ReportsPage> {
             .firstOrNull?['content']
             ?.toString() ??
         '';
-    _noteCtrl = TextEditingController(text: existing);
+    _noteCtrl.text = existing;
   }
 
   @override
