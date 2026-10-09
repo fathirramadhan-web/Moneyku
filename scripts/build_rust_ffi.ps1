@@ -27,5 +27,6 @@ New-Item -ItemType Directory -Force -Path "android\app\src\main\jniLibs\x86_64" 
 New-Item -ItemType Directory -Force -Path "android\app\src\main\jniLibs\arm64-v8a" | Out-Null
 Copy-Item -Force "target\x86_64-linux-android\release\libmoneyku_core.so" "android\app\src\main\jniLibs\x86_64\libmoneyku_core.so"
 Copy-Item -Force "target\aarch64-linux-android\release\libmoneyku_core.so" "android\app\src\main\jniLibs\arm64-v8a\libmoneyku_core.so"
+& "$ndkBin\llvm-strip.exe" --strip-unneeded "android\app\src\main\jniLibs\x86_64\libmoneyku_core.so" "android\app\src\main\jniLibs\arm64-v8a\libmoneyku_core.so"
 
 Write-Host "FFI libraries updated."
