@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/icon/moneyku_icon.png" width="84" alt="Moneyku Logo" />
+  <img src="assets/icon/moneyku_icon.png" width="96" alt="Moneyku Logo" />
 </p>
 
 <h1 align="center">Moneyku</h1>
@@ -13,7 +13,7 @@
   <img src="https://img.shields.io/badge/Frontend-Flutter%203.x-02569B?style=flat-square&logo=flutter" alt="Flutter" />
   <img src="https://img.shields.io/badge/Core-Rust%20FFI-000000?style=flat-square&logo=rust" alt="Rust FFI" />
   <img src="https://img.shields.io/badge/Theme-Obsidian%20%C3%97%20Emerald-00E599?style=flat-square" alt="Theme" />
-  <img src="https://img.shields.io/badge/Mascot-Moku%20(PNG%20%2B%20GIF)-10B981?style=flat-square" alt="Moku Mascot" />
+  <img src="https://img.shields.io/badge/APK%20Size-%3C%2010%20MB%20(Split%20ABI)-10B981?style=flat-square" alt="Sub-10MB APK" />
 </p>
 
 ---
@@ -139,8 +139,11 @@ flowchart LR
 ```text
 F:\Moneyku
 ├── assets/
-│   ├── icon/moneyku_icon.png      # Moneyku launcher & brand icon
-│   └── mascot/*.png, *.gif        # Moku static PNG & animated GIF sprites
+│   ├── icon/moneyku_icon.png      # Moneyku redesigned squircle & launcher brand icon
+│   └── mascot/*.png, *.gif        # Compressed Moku static PNG & animated GIF sprites
+├── android/app/
+│   ├── build.gradle.kts           # R8 shrinking, locale filter & legacy jniLibs compression
+│   └── src/main/res/              # Adaptive & legacy Android launcher icons
 ├── lib/
 │   ├── bridge/rust_bridge.dart    # dart:ffi wrapper to moneyku_core
 │   ├── models/moneyku_models.dart # Dart domain models (Wallet, Transaction, HealthReport, etc.)
@@ -157,9 +160,10 @@ F:\Moneyku
 │   ├── models.rs                  # Serde domain structs
 │   └── store.rs                   # Atomic local JSON store & seed data
 ├── scripts/
-│   └── build_rust_ffi.ps1         # Cross-compile script for Windows .dll & Android .so libs
+│   └── build_rust_ffi.ps1         # Cross-compile & strip Windows .dll & Android .so libs
 ├── screenshots/                   # Documentation screenshots
 ├── test/
+│   ├── e2e_test.dart              # End-to-end integration & layout tests
 │   └── widget_test.dart           # Flutter unit & widget tests
 ├── Cargo.toml
 └── pubspec.yaml
@@ -175,14 +179,13 @@ Ensure **Flutter SDK**, **Rust Toolchain** (`cargo` with `x86_64-linux-android` 
 # 1. Run Rust core unit tests
 cargo test --offline
 
-# 2. Build Rust FFI shared libraries (Windows .dll + Android arm64-v8a & x86_64 .so)
+# 2. Build stripped & size-optimized Rust FFI shared libraries
 powershell -ExecutionPolicy Bypass -File scripts/build_rust_ffi.ps1
 
-# 3. Run Flutter static analysis & widget tests
+# 3. Run Flutter static analysis, widget & E2E tests
 flutter analyze
 flutter test --no-pub
 
-# 4. Launch app or build release APK
-flutter run
-flutter build apk --release --no-pub
+# 4. Build size-optimized split APKs (< 10 MB per ABI) for phone (arm64-v8a) & MuMu (x86_64)
+flutter build apk --release --split-per-abi --obfuscate --split-debug-info=build/app/outputs/symbols --no-pub
 ```
