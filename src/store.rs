@@ -130,7 +130,6 @@ pub fn default_categories() -> Vec<Category> {
     ]
 }
 
-/// Returns a clean empty initial database without any demo balances, transactions, or streak history.
 pub fn default_seed() -> AppDatabase {
     let today = Local::now().date_naive().format("%Y-%m-%d").to_string();
 

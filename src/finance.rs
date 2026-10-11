@@ -33,7 +33,6 @@ pub struct ParsedReceipt {
     pub items: Vec<String>,
 }
 
-/// Evaluate simple arithmetic expression (+, -, *, /, parentheses) used in the Catat keypad.
 pub fn eval_math_expr(expr: &str) -> Result<i64, String> {
     let cleaned: String = expr
         .replace('×', "*")
@@ -174,7 +173,6 @@ fn extract_line_price(line: &str) -> Option<i64> {
     line.split_whitespace().filter_map(parse_currency_token).last()
 }
 
-/// Extract merchant, total amount, and category from raw receipt OCR text or pasted receipt snippet.
 pub fn parse_receipt_text(raw: &str, today: &str) -> ParsedReceipt {
     let lines: Vec<&str> = raw
         .lines()
@@ -355,7 +353,6 @@ pub fn compute_health_report(
         .map(|g| g.current_amount)
         .sum();
 
-    // Financial Health Score (0-100)
     let mut score: i64 = 50;
     if savings_rate_pct >= 30 {
         score += 20;

@@ -10,7 +10,7 @@ class ReportsPage extends StatefulWidget {
   final MoneykuStateData data;
   final String mode;
   final String ym;
-  final String initialTab; // ringkasan | kategori | tren | anggaran | kalender
+  final String initialTab;
   final ValueChanged<int> onShiftYm;
   final ValueChanged<String> onNavigate;
   final VoidCallback onRefresh;
@@ -34,7 +34,7 @@ class ReportsPage extends StatefulWidget {
 
 class _ReportsPageState extends State<ReportsPage> {
   late String _subtab;
-  String _period = 'bulan'; // minggu | bulan | tahun | kustom
+  String _period = 'bulan';
   String _catTxType = 'expense';
   String _budgetTab = 'expense';
   DateTimeRange? _customRange;
@@ -420,7 +420,6 @@ class _ReportsPageState extends State<ReportsPage> {
           children: [
             SizedBox(height: MediaQuery.of(context).padding.top + 8),
 
-            // Top bar: Avatar + Laporan + Export + Moku AI
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 18),
               child: Row(
@@ -460,7 +459,6 @@ class _ReportsPageState extends State<ReportsPage> {
 
             const SizedBox(height: 14),
 
-            // 5 Subtabs: Ringkasan | Kategori | Tren | Anggaran | Kalender
             SizedBox(
               height: 36,
               child: ListView(

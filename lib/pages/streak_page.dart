@@ -922,7 +922,6 @@ class _StreakPageState extends State<StreakPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // 1. Jalur Evolusi (4-Stage Card matching base grid-cols-4)
                   Container(
                     padding: const EdgeInsets.fromLTRB(14, 16, 14, 14),
                     decoration: BoxDecoration(
@@ -990,7 +989,6 @@ class _StreakPageState extends State<StreakPage> {
                   ),
                   const SizedBox(height: 22),
 
-                  // 2. Rapor Bulanan (Monthly Health Breakdown with 5 weights & KKM)
                   Row(
                     children: [
                       Expanded(
@@ -1098,7 +1096,6 @@ class _StreakPageState extends State<StreakPage> {
                   ],
                   const SizedBox(height: 22),
 
-                  // 3. Hari Tanpa Belanja (exact match of base NoSpend un + ve)
                   Text(
                     'Hari tanpa belanja',
                     style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, color: palette.sheetFg),
@@ -1197,7 +1194,6 @@ class _StreakPageState extends State<StreakPage> {
                       final isNs = noSpendDates.contains(dateStr);
                       final hasLog = loggedDaysSet.contains(dateStr);
 
-                      // Map to exact 6 states in base: ns, prov, log, today, miss, future
                       Color bg = Colors.transparent;
                       Color fg = palette.sheetFg;
                       Border? border;
@@ -1205,20 +1201,15 @@ class _StreakPageState extends State<StreakPage> {
                       if (isFuture) {
                         fg = palette.sheetMute.withValues(alpha: 0.45);
                       } else if (isNs && isToday) {
-                        // prov (Sementara: crisp 2px outline until 24.00)
                         border = Border.all(color: palette.sheetFg, width: 2.0);
                       } else if (isNs) {
-                        // ns (Tanpa belanja: confirmed solid fill)
                         bg = palette.sheetFg;
                         fg = palette.sheetBg;
                       } else if (hasLog) {
-                        // log (Ada catatan)
                         bg = palette.sheetCard;
                       } else if (isToday) {
-                        // today (unmarked)
                         border = Border.all(color: palette.sheetFg, width: 1.2);
                       } else {
-                        // miss (Bolos)
                         fg = palette.sheetMute;
                         border = Border.all(color: palette.sheetMute.withValues(alpha: 0.45));
                       }
@@ -1380,7 +1371,6 @@ class _StreakPageState extends State<StreakPage> {
                     ),
                   const SizedBox(height: 18),
 
-                  // 4. Perisai Menjaga Streak Card
                   InkWell(
                     borderRadius: BorderRadius.circular(18),
                     onTap: shields > 0 ? () => _useShield(context) : null,
@@ -1429,7 +1419,6 @@ class _StreakPageState extends State<StreakPage> {
 
                   const SizedBox(height: 22),
 
-                  // 5. Rak Lencana & Etalase (15 Pixel Coins matching base)
                   LencanaRackSection(
                     data: data,
                     palette: palette,
@@ -1460,7 +1449,6 @@ class _StreakPageState extends State<StreakPage> {
 
                   const SizedBox(height: 22),
 
-                  // 6. Bagikan Rapor / Streak Primary CTA (matching base bottom lime button)
                   ElevatedButton(
                     onPressed: () => _openShareModal(
                       context,
@@ -1926,10 +1914,10 @@ class _ShareCardSheetState extends State<_ShareCardSheet> {
   final TextEditingController _customCtrl = TextEditingController();
   late String _kind;
   late BadgeDef _activeBadge;
-  String _format = 'story'; // 'story' | 'feed'
-  String _theme = 'ink'; // 'ink' | 'accent'
+  String _format = 'story';
+  String _theme = 'ink';
   bool _showHealth = true;
-  int _captionIdx = 0; // -1 for custom
+  int _captionIdx = 0;
   bool _busy = false;
 
   @override
@@ -2134,7 +2122,6 @@ class _ShareCardSheetState extends State<_ShareCardSheet> {
               ),
               const SizedBox(height: 8),
 
-              // Poster preview area matching base's compact preview box
               Container(
                 height: 245,
                 padding: const EdgeInsets.all(10),
@@ -2191,7 +2178,6 @@ class _ShareCardSheetState extends State<_ShareCardSheet> {
               ),
               const SizedBox(height: 12),
 
-              // Kind segmented control (Streak / Rapor / Lencana)
               if (kinds.length > 1) ...[
                 SegmentedButton<String>(
                   showSelectedIcon: false,
@@ -2215,7 +2201,6 @@ class _ShareCardSheetState extends State<_ShareCardSheet> {
                 const SizedBox(height: 10),
               ],
 
-              // Format (Story/Feed) + Theme (Ink/Emerald) 2-column grid
               Row(
                 children: [
                   Expanded(
@@ -2245,7 +2230,6 @@ class _ShareCardSheetState extends State<_ShareCardSheet> {
               ),
               const SizedBox(height: 10),
 
-              // Show Health switch + hint
               Row(
                 children: [
                   Expanded(
@@ -2277,7 +2261,6 @@ class _ShareCardSheetState extends State<_ShareCardSheet> {
               ),
               const SizedBox(height: 10),
 
-              // Caption preset pills + Tulis sendiri
               Text(
                 'Kalimat',
                 style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: p.sheetMute),
@@ -2324,7 +2307,6 @@ class _ShareCardSheetState extends State<_ShareCardSheet> {
               ],
               const SizedBox(height: 14),
 
-              // Action footer: Simpan gambar + Bagikan (matching base's Xt footer)
               Row(
                 children: [
                   Expanded(
@@ -2489,7 +2471,6 @@ class _SharePosterCard extends StatelessWidget {
               child: CustomPaint(painter: _PixelGridPainter(color: blockColor)),
             ),
 
-            // Bottom pixel mound + footer strip (matching base Yt)
             Positioned(
               left: 0,
               right: 0,
@@ -2564,14 +2545,12 @@ class _SharePosterCard extends StatelessWidget {
               ),
             ),
 
-            // Mascot standing above mound
             Positioned(
               right: isStory ? 18 : 10,
               bottom: groundBandH + (isStory ? 6 : 2),
               child: MokuMascotImage(level: levelDef.level, useGif: true, size: mascotSize),
             ),
 
-            // Foreground poster typography & stats
             Padding(
               padding: EdgeInsets.fromLTRB(22, isStory ? 24 : 16, 22, 16),
               child: Column(

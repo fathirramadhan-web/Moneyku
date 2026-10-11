@@ -312,7 +312,6 @@ pub fn build_csv(db: &AppDatabase) -> String {
     build_csv_with_options(db, "all", true, None)
 }
 
-/// Unified JSON command dispatcher used by the Flutter FFI bridge and tests.
 pub fn dispatch_action(state: &AppState, action: &str, payload: &str) -> Result<Value, String> {
     let val: Value = if payload.trim().is_empty() {
         json!({})

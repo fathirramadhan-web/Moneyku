@@ -6,8 +6,8 @@ import '../theme/glass_theme.dart';
 class BadgeDef {
   final String id;
   final String glyph;
-  final String tier; // 'bronze' | 'silver' | 'gold'
-  final String rack; // 'milestone' | 'special' | 'rapor'
+  final String tier;
+  final String rack;
   final String name;
   final String description;
 
@@ -211,7 +211,6 @@ List<String> resolveShowcaseIds(MoneykuStateData data, Set<String> earned) {
   return out.take(3).toList();
 }
 
-/// Renders SAVVR's 28-point stepped pixel octagon coin badge with bronze/silver/gold/locked styling.
 class OctagonCoinBadge extends StatelessWidget {
   final BadgeDef badge;
   final bool earned;
@@ -530,7 +529,6 @@ class LencanaRackSection extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 10),
-        // 3-slot Etalase / Showcase Row
         Row(
           children: [
             for (int slot = 0; slot < 3; slot++) ...[
@@ -589,7 +587,6 @@ class LencanaRackSection extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 10),
-        // 5-column 15-coin Badge Grid matching base
         GridView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),

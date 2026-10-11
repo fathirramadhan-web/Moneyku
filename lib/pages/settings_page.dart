@@ -237,7 +237,6 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
           const SizedBox(height: 16),
 
-          // Pro Active Banner
           InkWell(
             onTap: () => widget.onNavigate('/billing'),
             borderRadius: BorderRadius.circular(22),

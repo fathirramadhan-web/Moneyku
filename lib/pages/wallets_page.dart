@@ -581,7 +581,6 @@ class _WalletsPageState extends State<WalletsPage> {
           children: [
             SizedBox(height: MediaQuery.of(context).padding.top + 8),
 
-            // Top bar: Avatar, Kelola Dompet, + Tambah
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 18),
               child: Row(
@@ -623,7 +622,6 @@ class _WalletsPageState extends State<WalletsPage> {
 
             const SizedBox(height: 16),
 
-            // Wallet Count & Total Balance
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 18),
               child: Column(
@@ -651,7 +649,6 @@ class _WalletsPageState extends State<WalletsPage> {
 
             const SizedBox(height: 18),
 
-            // Stacked Wallet Card (with tap-to-flip 30-day sparkline & quick switcher pills!)
             if (selected != null)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 18),
@@ -826,7 +823,6 @@ class _WalletsPageState extends State<WalletsPage> {
 
             const SizedBox(height: 18),
 
-            // Elevated Sheet: Aktivitas [Wallet] + 4 Quick Action Circles
             MoneykuElevatedSheet(
               palette: palette,
               child: Column(

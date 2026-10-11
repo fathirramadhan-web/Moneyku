@@ -63,7 +63,6 @@ void main() {
       var state = RustBridge.instance.call('get_state', {'mode': 'personal'});
       expect(List<String>.from(state['db']['streak']['no_spend_dates'] as List), containsAll([today, yesterday]));
 
-      // 1. batch_create_tx expense on today must revoke today
       RustBridge.instance.call('batch_create_tx', {
         'text': 'Kopi kenangan 24rb, Terima cashback 50rb',
         'wallet_id': w['id'],
@@ -82,7 +81,6 @@ void main() {
         true,
       );
 
-      // 2. update_tx moving an expense onto yesterday must revoke yesterday
       final incTx = RustBridge.instance.call('create_tx', {
         'tx_type': 'income',
         'amount': 50000,
@@ -92,11 +90,9 @@ void main() {
         'wallet_id': w['id'],
         'mode': 'personal',
       });
-      // Income did not revoke yesterday
       state = RustBridge.instance.call('get_state', {'mode': 'personal'});
       expect((state['db']['streak']['no_spend_dates'] as List).contains(yesterday), true);
 
-      // Updating that transaction to expense on yesterday must revoke yesterday
       RustBridge.instance.call('update_tx', {
         'id': incTx['id'],
         'tx_type': 'expense',
@@ -145,7 +141,6 @@ void main() {
       final state2 = RustBridge.instance.call('get_state', {'mode': 'personal', 'ym': ym2});
       expect(state2['report']['total_budget'], 3000000);
 
-      // Verify Anggaran UI separates expense vs income budgets (navigate via Dashboard Pengeluaran card)
       await pumpApp(tester);
       await tester.tap(find.textContaining('Pengeluaran ').first);
       await pumpUi(tester, 200);
@@ -174,7 +169,6 @@ void main() {
       });
       final today = DateTime.now().toIso8601String().substring(0, 10);
 
-      // Approved transfer 300k + admin 2.5k => wallet monthOut should be Rp 302.500
       RustBridge.instance.call('create_tx', {
         'tx_type': 'transfer',
         'amount': 300000,
@@ -186,7 +180,6 @@ void main() {
         'mode': 'personal',
       });
 
-      // Rejected expense in personal mode shouldn't count in totals or budgets
       final badTx = RustBridge.instance.call('create_tx', {
         'tx_type': 'expense',
         'amount': 400000,
@@ -198,19 +191,16 @@ void main() {
       });
       RustBridge.instance.call('reject_tx', {'id': badTx['id']});
 
-      // Check WalletsPage monthOut includes adminFee (302.500) and excludes rejected (400.000)
       await pumpApp(tester);
       await tester.tap(find.byTooltip('Dompet'));
       await pumpUi(tester, 200);
       expect(find.text('-Rp 302.500'), findsOneWidget);
 
-      // Check TransactionsPage excludes rejected 400k from header total Pengeluaran and shows Ditolak badge
       await tester.tap(find.text('Lihat semua'));
       await pumpUi(tester, 200);
       expect(find.text('-Rp 0'), findsOneWidget);
       expect(find.text('Ditolak'), findsOneWidget);
 
-      // Pending transfer in couple mode shouldn't touch wallet until approve_tx
       final cw1 = RustBridge.instance.call('create_wallet', {
         'name': 'Couple A',
         'kind': 'bank',
@@ -248,7 +238,6 @@ void main() {
       final dayStr = now.day.toString().padLeft(2, '0');
       final today = '$curYm-$dayStr';
 
-      // Create an active income recurring and an active expense recurring
       RustBridge.instance.call('create_recurring', {
         'name': 'Gaji Bulanan',
         'amount': 10000000,
@@ -274,12 +263,10 @@ void main() {
       await tester.tap(find.text('Kalender'));
       await pumpUi(tester, 200);
 
-      // Bills due total should only sum expense recurrings (Rp 350.000, NOT Rp 10.350.000)
       expect(find.text('Rp 350.000'), findsWidgets);
       expect(find.text('Rp 10.350.000'), findsNothing);
       expect(find.text('Gaji Bulanan'), findsNothing);
 
-      // Shift to next month, then tap Hari ini -> must jump back to current month AND select today
       final nextMonthDt = DateTime(now.year, now.month + 1, 1);
       final nextYm = '${nextMonthDt.year}-${nextMonthDt.month.toString().padLeft(2, '0')}';
       await tester.tap(find.byIcon(Icons.chevron_right_rounded).first);
@@ -311,7 +298,6 @@ void main() {
         'mode': 'personal',
       });
 
-      // Verify Rust options directly: negative_expense=true vs false, scope='tx' vs 'all', RFC escaping
       final csvNeg = RustBridge.instance.call('export_csv', {
         'scope': 'tx',
         'negative_expense': true,
@@ -333,7 +319,6 @@ void main() {
       expect(csvAllPos, contains('[Dompet]'));
       expect(csvAllPos, contains('"BCA, Utama"'));
 
-      // Verify UI Ekspor Data modal passes Transaksi Saja + positive 50.000
       String? copiedCsv;
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
         if (call.method == 'Clipboard.setData') {
@@ -378,7 +363,6 @@ void main() {
         'mode': 'business',
       });
 
-      // Business installment should not leak into Personal SubscriptionsPage
       RustBridge.instance.call('create_installment', {
         'name': 'Mesin Kasir Bisnis',
         'total_amount': 2400000,
@@ -387,13 +371,11 @@ void main() {
         'mode': 'business',
       });
 
-      // Personal 1-month installment via UI + payment deducts BCA Personal
       await pumpApp(tester);
       await openJelajahAndGo(tester, 'Rutin & Cicilan');
 
       expect(find.text('Mesin Kasir Bisnis'), findsNothing);
 
-      // Tap '+' add button in SubscriptionsPage header
       await tester.tap(find.byIcon(Icons.add_rounded).first);
       await pumpUi(tester, 200);
       await tester.tap(find.text('Cicilan kartu kredit'));
@@ -408,7 +390,6 @@ void main() {
       expect(find.text('Earbuds'), findsOneWidget);
       expect(find.textContaining('1 tagihan ·'), findsOneWidget);
 
-      // Pay month 1 -> deducts BCA Personal 600k & marks completed -> activeCount becomes 0 tagihan
       await tester.tap(find.text('Bayar Bulan Ini'));
       await pumpUi(tester, 250);
 
@@ -429,20 +410,17 @@ void main() {
 
       await pumpApp(tester);
 
-      // 1. Tapping Transfer on Dashboard with only 1 wallet must show snackbar and NOT open CatatSheet with transfer mismatch
       await tester.tap(find.text('Transfer').first);
       await pumpUi(tester, 200);
       expect(find.textContaining('minimal 2 dompet'), findsOneWidget);
       expect(find.text('Catat transaksi'), findsNothing);
 
-      // 2. Open CatatSheet and submit 0 -> must display inline error inside sheet (visible above keypad)
       await tester.tap(find.text('Catat').first);
       await pumpUi(tester, 200);
       await tester.tap(find.text('Simpan'));
       await pumpUi(tester, 200);
       expect(find.text('Nominal harus lebih dari 0'), findsOneWidget);
 
-      // 3. Batch create with no amount must keep CatatSheet open and show inline error
       await tester.tap(find.byIcon(Icons.more_horiz_rounded));
       await pumpUi(tester, 200);
       await tester.tap(find.textContaining('Banyak transaksi'));
@@ -473,7 +451,6 @@ void main() {
         'mode': 'personal',
       });
 
-      // Backend validation: 0/negative amount & empty description must throw
       expect(
         () => RustBridge.instance.call('update_tx', {'id': tx['id'], 'amount': 0}),
         throwsA(isA<StateError>()),
@@ -483,7 +460,6 @@ void main() {
         throwsA(isA<StateError>()),
       );
 
-      // UI flow: open transaction detail sheet -> Ubah -> invalid 0 rejected -> formatted 75.000 saved
       await pumpApp(tester);
       await tester.ensureVisible(find.text('Sarapan'));
       await tester.tap(find.text('Sarapan'));
@@ -513,7 +489,6 @@ void main() {
     });
 
     testWidgets('E2E-ALL-UI: Every screen, subtab, mode, and Streak Share modal renders cleanly at 412x915 without framework exceptions or overflows', (tester) async {
-      // Seed realistic sample records so cards & lists render across pages
       final pw = RustBridge.instance.call('create_wallet', {
         'name': 'BCA Utama',
         'kind': 'bank',
@@ -564,7 +539,6 @@ void main() {
       try {
         await pumpApp(tester);
 
-        // Dock tabs: Dompet, Laporan (all 5 subtabs), Semua transaksi
         await tester.tap(find.byTooltip('Dompet'));
         await pumpUi(tester, 200);
 
@@ -579,7 +553,6 @@ void main() {
           await pumpUi(tester, 200);
         }
 
-        // Streak & Share Poster modal
         await tester.tap(find.byTooltip('Beranda'));
         await pumpUi(tester, 200);
         await tester.tap(find.textContaining('hari').first);
@@ -596,7 +569,6 @@ void main() {
         }
         await returnToDock();
 
-        // Jelajah routes (Personal)
         for (final label in [
           'Target',
           'Hutang & Piutang',
@@ -623,14 +595,12 @@ void main() {
           await pumpUi(tester, 250);
         }
 
-        // Switch to Couple mode & visit Couple screens
         await switchMode('Couple');
         for (final label in ['Konfirmasi', 'Ruang Couple']) {
           await returnToDock();
           await openJelajahAndGo(tester, label);
         }
 
-        // Switch to Business mode & visit Business screens
         await switchMode('Bisnis');
         for (final label in ['Persetujuan', 'Prive Pemilik', 'Tim & Peran']) {
           await returnToDock();
@@ -644,7 +614,6 @@ void main() {
     });
 
     testWidgets('E2E-09.3: Debts payment & Patungan wizard validate inputs and persist split menu items', (tester) async {
-      // 1. Debt payment rejects 0 and parses dot-formatted 50.000
       final debt = RustBridge.instance.call('create_debt', {
         'debt_type': 'owed_by_me',
         'person_name': 'Andi',
@@ -673,18 +642,15 @@ void main() {
       await pumpUi(tester, 250);
       expect(find.text('Rp 150.000'), findsWidgets);
 
-      // Return to dashboard dock cleanly
       await tester.ensureVisible(find.byIcon(Icons.arrow_back_rounded).first);
       await pumpUi(tester, 100);
       await tester.tap(find.byIcon(Icons.arrow_back_rounded).first);
       await pumpUi(tester, 200);
 
-      // 2. Patungan wizard validates Step 1 empty label, Step 3 empty participants, and persists menu items
       await openJelajahAndGo(tester, 'Patungan');
       await tester.tap(find.text('Patungan baru'));
       await pumpUi(tester, 200);
 
-      // Step 1 empty 'Untuk apa' must stay on Step 1 with error
       await tester.tap(find.text('Lanjut ke Rincian Menu'));
       await pumpUi(tester, 200);
       expect(find.textContaining('Langkah 1 dari 3'), findsOneWidget);
@@ -694,7 +660,6 @@ void main() {
       await pumpUi(tester, 200);
       expect(find.textContaining('Langkah 2 dari 3'), findsOneWidget);
 
-      // Add 2 menu items on Step 2
       await tester.enterText(find.widgetWithText(TextField, 'Nama menu'), 'Nasi Goreng');
       await tester.enterText(find.widgetWithText(TextField, 'Harga'), '75.000');
       await tester.tap(find.byTooltip('Tambah item menu'));
@@ -708,7 +673,6 @@ void main() {
       await pumpUi(tester, 200);
       expect(find.textContaining('Langkah 3 dari 3'), findsOneWidget);
 
-      // Step 3 empty participants must stay open & show error
       await tester.enterText(find.widgetWithText(TextField, 'Budi, Ani, Raka'), '');
       await pumpUi(tester, 150);
       expect(find.textContaining('dibagi 1 orang'), findsOneWidget);
@@ -732,7 +696,6 @@ void main() {
     });
 
     testWidgets('E2E-09.4: Wallets, Goals & Assets validate inputs, parse formatted amounts, and clamp allocation percentages', (tester) async {
-      // Negative wallet balance must NOT cause -50000000% allocation on AssetsPage
       final w = RustBridge.instance.call('create_wallet', {
         'name': 'Dompet Minus',
         'kind': 'bank',
@@ -746,7 +709,6 @@ void main() {
         'mode': 'personal',
       });
 
-      // Backend validations must reject empty/non-positive values
       expect(
         () => RustBridge.instance.call('update_wallet', {'id': w['id'], 'name': '   '}),
         throwsA(isA<StateError>()),
@@ -764,12 +726,10 @@ void main() {
         throwsA(isA<StateError>()),
       );
 
-      // 1. AssetsPage with negative liquid balance must show 0%, NOT negative huge %
       await pumpApp(tester);
       await openJelajahAndGo(tester, 'Aset');
       expect(find.textContaining('0% · 1 dompet'), findsOneWidget);
 
-      // Try creating Rp 0 asset -> inline error; then 2.500.000 -> succeeds
       await tester.tap(find.byIcon(Icons.add_rounded).first);
       await pumpUi(tester, 200);
       await tester.enterText(find.widgetWithText(TextField, 'Nama Aset (mis. Emas Antam, Motor)'), 'Emas Antam');
@@ -785,7 +745,6 @@ void main() {
       expect(find.text('Emas Antam'), findsOneWidget);
       expect(find.text('Rp 2.500.000'), findsWidgets);
 
-      // Return to dock -> GoalsPage contribute rejects 0 and parses dot-formatted 250.000
       await tester.ensureVisible(find.byIcon(Icons.arrow_back_rounded).first);
       await tester.tap(find.byIcon(Icons.arrow_back_rounded).first);
       await pumpUi(tester, 200);
@@ -805,7 +764,6 @@ void main() {
       await pumpUi(tester, 250);
       expect(find.textContaining('Rp 250.000'), findsWidgets);
 
-      // Return to dock -> WalletsPage rename rejects blank & updates formatted 1.250.000
       await tester.ensureVisible(find.byIcon(Icons.arrow_back_rounded).first);
       await tester.tap(find.byIcon(Icons.arrow_back_rounded).first);
       await pumpUi(tester, 200);
@@ -859,7 +817,6 @@ void main() {
       final today = now.toIso8601String().substring(0, 10);
       final yesterday = now.subtract(const Duration(days: 1)).toIso8601String().substring(0, 10);
 
-      // Yesterday expense + Today income/expense -> streak progresses 1 -> 2 and net cashflow = -200k
       RustBridge.instance.call('create_tx', {
         'tx_type': 'income',
         'amount': 300000,
@@ -887,13 +844,11 @@ void main() {
       expect(st['db']['streak']['longest_streak'], 2);
       expect(st['db']['streak']['total_days'], 2);
 
-      // Moku AI negative cashflow must render '-Rp 200.000', never '+Rp -200.000'
       final chatRes = RustBridge.instance.call('moku_chat', {'message': 'apakah budget bulan ini aman?'});
       final reply = chatRes['content'] as String;
       expect(reply, contains('-Rp 200.000'));
       expect(reply.contains('+Rp -'), false);
 
-      // Verify reset_streak resets streak & consecutive 21 days yields Lv.5 matching Rust moku_level == 5
       RustBridge.instance.call('reset_streak');
       st = RustBridge.instance.call('get_state', {'mode': 'personal'});
       expect(st['db']['streak']['current_streak'], 0);
@@ -949,7 +904,6 @@ void main() {
         'wallet_id': cw['id'],
         'mode': 'couple',
       });
-      // Edge case: member with empty name in Business must not crash BusinessTeamPage substring(0, 1)
       RustBridge.instance.call('add_business_member', {
         'name': '',
         'email': 'anon@bisnis.id',
@@ -957,7 +911,6 @@ void main() {
       });
 
       await pumpApp(tester);
-      // Enable selection mode / verify Personal item, then switch to Couple mode -> stale selection/filters must clear
       expect(find.text('Belanja Pribadi'), findsOneWidget);
       await tester.ensureVisible(find.text('Pilih'));
       await tester.tap(find.text('Pilih'));
@@ -973,7 +926,6 @@ void main() {
       expect(find.text('Makan Couple'), findsOneWidget);
       expect(find.text('Batal'), findsNothing);
 
-      // CoupleTeamPage: must not render blank 'Kode Undangan:  · Aktif s/d '
       await openJelajahAndGo(tester, 'Ruang Couple');
       expect(find.textContaining('· Aktif s/d '), findsNothing);
       await tester.enterText(find.widgetWithText(TextField, 'Ubah Nama Ruang Bersama'), 'Keluarga Harmonis');
@@ -987,7 +939,6 @@ void main() {
       await tester.tap(find.byIcon(Icons.arrow_back_rounded).first);
       await pumpUi(tester, 200);
 
-      // Switch to Business mode -> check Prive Pemilik empty state & Tim & Peran no RangeError
       await tester.tap(find.byTooltip('Jelajah'));
       await pumpUi(tester, 200);
       await tester.tap(find.text('Ganti'));

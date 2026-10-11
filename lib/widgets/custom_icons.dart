@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Custom vector icon rendered via [CustomPainter] without relying on system Unicode emojis.
 class MoneykuCustomIcon extends StatelessWidget {
   final String iconKey;
   final double size;
@@ -119,7 +118,6 @@ class _MoneykuIconPainter extends CustomPainter {
 
     switch (iconKey) {
       case 'holiday':
-        // Palm umbrella canopy + sun + wave arc
         canvas.drawCircle(const Offset(18, 6), 2.5, fillSoft);
         canvas.drawCircle(const Offset(18, 6), 2.5, stroke);
         final trunk = Path()
@@ -140,7 +138,6 @@ class _MoneykuIconPainter extends CustomPainter {
         break;
 
       case 'emergency':
-        // Lifebuoy double ring with cardinal stripes
         canvas.drawCircle(const Offset(12, 12), 9, fillSoft);
         canvas.drawCircle(const Offset(12, 12), 9, stroke);
         canvas.drawCircle(const Offset(12, 12), 4.2, stroke);

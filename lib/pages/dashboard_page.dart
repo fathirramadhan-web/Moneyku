@@ -442,7 +442,6 @@ class _DashboardPageState extends State<DashboardPage> {
           children: [
             SizedBox(height: MediaQuery.of(context).padding.top + 8),
 
-            // Top Header Bar (Avatar, Streak Pill with Moku Mascot, AI button, Bell)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 18),
               child: Row(
@@ -566,7 +565,6 @@ class _DashboardPageState extends State<DashboardPage> {
               ),
             ),
 
-            // Market & Kurs Ticker
             if (tickerEnabled) ...[
               const SizedBox(height: 12),
               SizedBox(
@@ -594,7 +592,6 @@ class _DashboardPageState extends State<DashboardPage> {
 
             const SizedBox(height: 14),
 
-            // Hero Balance + Right-Edge Wallet Peek Drawer Tab
             Stack(
               clipBehavior: Clip.none,
               children: [
@@ -696,7 +693,6 @@ class _DashboardPageState extends State<DashboardPage> {
                   ),
                 ),
 
-                // Right-edge stacked Wallet Peek Tab
                 if (modeWallets.isNotEmpty)
                   Positioned(
                     right: 0,
@@ -753,7 +749,6 @@ class _DashboardPageState extends State<DashboardPage> {
 
             const SizedBox(height: 18),
 
-            // 3-Card Horizontal Summary Carousel
             SizedBox(
               height: 112,
               child: ListView(
@@ -793,7 +788,6 @@ class _DashboardPageState extends State<DashboardPage> {
 
             const SizedBox(height: 16),
 
-            // Elevated Content Sheet (No-Spend Card, Rapor Card with Moku Mascot, Transaksi Section)
             MoneykuElevatedSheet(
               palette: palette,
               child: Column(
@@ -851,7 +845,6 @@ class _DashboardPageState extends State<DashboardPage> {
                     const SizedBox(height: 12),
                   ],
 
-                  // Rapor Keuangan Card featuring Moku Mascot
                   Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
@@ -904,7 +897,6 @@ class _DashboardPageState extends State<DashboardPage> {
                   ),
                   const SizedBox(height: 18),
 
-                  // Transaksi Section Header (Filter, Title, Pilih, Search)
                   Row(
                     children: [
                       MoneykuCircleBtn(
@@ -978,7 +970,6 @@ class _DashboardPageState extends State<DashboardPage> {
 
                   const SizedBox(height: 12),
 
-                  // Filter Chips Row (Semua | Keluar | Masuk | Transfer)
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     child: Row(
@@ -1015,7 +1006,6 @@ class _DashboardPageState extends State<DashboardPage> {
                   ),
 
                   const SizedBox(height: 10),
-                  // Month Navigator inside sheet
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [

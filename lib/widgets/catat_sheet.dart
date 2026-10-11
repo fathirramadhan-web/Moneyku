@@ -517,7 +517,6 @@ class _CatatSheetState extends State<CatatSheet> {
         palette: palette,
         child: Column(
           children: [
-            // Top bar: X, Title, Mic, Camera
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
               child: Row(
@@ -552,7 +551,6 @@ class _CatatSheetState extends State<CatatSheet> {
               ),
             ),
 
-            // Segmented Keluar | Masuk | Transfer + ...
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Row(
@@ -628,7 +626,6 @@ class _CatatSheetState extends State<CatatSheet> {
               ),
             ),
 
-            // Middle Display Area (Amount + Description + Category/Wallet chips)
             Expanded(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
@@ -726,7 +723,6 @@ class _CatatSheetState extends State<CatatSheet> {
                     ),
                     const SizedBox(height: 12),
 
-                    // Category chips or Transfer wallet selectors
                     if (_txType != 'transfer')
                       SizedBox(
                         height: 38,
@@ -794,7 +790,6 @@ class _CatatSheetState extends State<CatatSheet> {
                       ),
 
                     const SizedBox(height: 10),
-                    // Compact Wallet & Date pill bar
                     Wrap(
                       spacing: 8,
                       runSpacing: 6,
@@ -854,7 +849,6 @@ class _CatatSheetState extends State<CatatSheet> {
               ),
             ),
 
-            // Elevated White/Light Calculator Keypad (exact SAVVR numpad layout!)
             Container(
               decoration: BoxDecoration(
                 color: palette.sheetBg,

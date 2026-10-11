@@ -39,20 +39,20 @@ pub struct Wallet {
 pub struct Category {
     pub id: String,
     pub name: String,
-    pub tx_type: String, // "expense" | "income"
+    pub tx_type: String,
     pub icon: String,
     pub color: String,
-    pub budget_group: String, // "needs" | "wants" | "savings" | "income"
+    pub budget_group: String,
     pub parent_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Transaction {
     pub id: String,
-    pub tx_type: String, // "expense" | "income" | "transfer"
+    pub tx_type: String,
     pub amount: i64,
-    pub date: String, // YYYY-MM-DD
-    pub time: String, // HH:MM
+    pub date: String,
+    pub time: String,
     pub description: String,
     pub category_id: Option<String>,
     pub wallet_id: String,
@@ -60,7 +60,7 @@ pub struct Transaction {
     pub admin_fee: i64,
     pub notes: String,
     pub mode: WorkspaceMode,
-    pub approval_status: String, // "approved" | "pending" | "rejected"
+    pub approval_status: String,
     pub submitted_by: String,
     pub is_prive: bool,
     pub split_id: Option<String>,
@@ -73,7 +73,7 @@ pub struct Budget {
     pub amount: i64,
     pub month: u32,
     pub year: i32,
-    pub group: String, // "needs" | "wants" | "savings"
+    pub group: String,
     pub mode: WorkspaceMode,
 }
 
@@ -103,7 +103,7 @@ pub struct DebtPayment {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Debt {
     pub id: String,
-    pub debt_type: String, // "owed_by_me" | "owed_to_me"
+    pub debt_type: String,
     pub person_name: String,
     pub person_icon: String,
     pub amount: i64,
@@ -151,7 +151,7 @@ pub struct Recurring {
     pub name: String,
     pub amount: i64,
     pub tx_type: String,
-    pub frequency: String, // "monthly" | "weekly" | "yearly"
+    pub frequency: String,
     pub next_date: String,
     pub category_id: String,
     pub wallet_id: String,
@@ -169,7 +169,7 @@ pub struct Installment {
     pub paid_months: u32,
     pub start_date: String,
     pub wallet_id: String,
-    pub status: String, // "active" | "completed"
+    pub status: String,
     #[serde(default)]
     pub mode: WorkspaceMode,
 }
@@ -178,7 +178,7 @@ pub struct Installment {
 pub struct FixedAsset {
     pub id: String,
     pub name: String,
-    pub category: String, // "electronics" | "gold" | "property" | "vehicle" | "other"
+    pub category: String,
     pub purchase_price: i64,
     pub current_value: i64,
     pub purchase_date: String,
@@ -191,7 +191,7 @@ pub struct Investment {
     pub id: String,
     pub name: String,
     pub symbol: String,
-    pub asset_type: String, // "stock" | "crypto" | "etf" | "mutual_fund" | "metal"
+    pub asset_type: String,
     pub quantity: f64,
     pub avg_buy_price: i64,
     pub current_price: i64,
@@ -216,7 +216,7 @@ pub struct StreakState {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MokuMessage {
     pub id: String,
-    pub role: String, // "user" | "assistant"
+    pub role: String,
     pub content: String,
     pub timestamp: String,
 }
@@ -250,7 +250,7 @@ pub struct BusinessMember {
     pub id: String,
     pub name: String,
     pub email: String,
-    pub role: String, // "owner" | "manager" | "staff"
+    pub role: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -274,7 +274,7 @@ pub struct NotificationItem {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MonthlyNote {
-    pub ym: String, // YYYY-MM
+    pub ym: String,
     pub content: String,
 }
 
@@ -305,9 +305,9 @@ pub struct UserSettings {
     pub full_name: String,
     pub email: String,
     pub plan: String,
-    pub theme: String,      // "glass-dark" | "glass-light"
-    pub language: String,   // "id" | "en"
-    pub currency: String,   // "IDR" | "USD"
+    pub theme: String,
+    pub language: String,
+    pub currency: String,
     pub payday: u8,
     pub budget_alert: bool,
     pub deduct_cc_from_total: bool,
@@ -316,9 +316,9 @@ pub struct UserSettings {
     pub moku_enabled: bool,
     pub balance_hidden: bool,
     #[serde(default = "default_display_mode")]
-    pub display_mode: String, // "dua_warna" | "terang" | "gelap"
+    pub display_mode: String,
     #[serde(default = "default_accent_theme")]
-    pub accent_theme: String, // "mint" | "ocean" | "amber" | "violet"
+    pub accent_theme: String,
     #[serde(default = "default_true")]
     pub ticker_enabled: bool,
     #[serde(default = "default_true")]

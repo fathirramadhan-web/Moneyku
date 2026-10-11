@@ -34,7 +34,6 @@ Future<void> showJelajahSheet({
     builder: (ctx) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Profile card
         InkWell(
           onTap: () {
             Navigator.pop(ctx);
@@ -100,7 +99,6 @@ Future<void> showJelajahSheet({
         ),
         const SizedBox(height: 12),
 
-        // Mode switcher banner
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(

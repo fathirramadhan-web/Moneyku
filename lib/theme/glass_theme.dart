@@ -25,8 +25,8 @@ class GlassTokens {
 }
 
 class MoneykuPalette {
-  final String displayMode; // "dua_warna" | "terang" | "gelap"
-  final String accentTheme; // "mint" | "ocean" | "amber" | "violet"
+  final String displayMode;
+  final String accentTheme;
 
   const MoneykuPalette({
     this.displayMode = 'dua_warna',
